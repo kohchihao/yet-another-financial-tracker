@@ -90,7 +90,7 @@ That installs Playwright under `/tmp/verify-cspx-playwright` (not into this repo
 
 1. `scripts/drive-ui.cjs` — signed-out `/dashboard`, then the GitHub button. See `features/signed-out-dashboard.md` and `features/github-sign-in.md`.
 2. `scripts/refresh.sh` — `POST /auth/refresh` with no session. See `features/auth-refresh.md`.
-3. `scripts/mcp.sh` — 401 with no key, 401 with a bad key, 200 with a key minted on the local deployment. See `features/mcp-api-key.md`.
+3. `scripts/mcp.sh` — 401 with no key, 401 with a bad key, 200 with a key minted on the local deployment. See `features/mcp-api-key.md`. Then the spending tools with that key: `tools/list` has them and no delete tool, `prompts/list` has `process_statements`, `list_sources` sees a made-up "Verify Card" (•• 0000) it seeds locally, an `import_statement` dry run previews 2 rows, and a wrong total comes back as `total_mismatch` with the gap. Nothing is imported.
 
 Stdout is one `PASS` or `FAIL` line per check, plus the captured URL or response body. The process exits non-zero if any check fails. Do not loosen an assertion to make a run pass.
 
@@ -109,6 +109,9 @@ Default directory: `/tmp/verify-cspx-evidence` (`VERIFY_CSPX_EVIDENCE` overrides
 | `mcp-bad-key.headers`, `mcp-bad-key.body` | 401 with `Bearer yaft_not-a-real-key`. |
 | `mcp-ok.headers`, `mcp-ok.body` | 200 initialize result. |
 | `mcp-key-meta.txt` | Seeded user id and key prefix only. |
+| `mcp-tools-list.body`, `mcp-prompts-list.body` | Spending tools and the `process_statements` prompt are listed. |
+| `mcp-list-sources.body`, `sources.jsonl` | The made-up Verify Card, seeded on the local deployment only. |
+| `mcp-import-dry-run.body`, `mcp-import-mismatch.body` | Dry-run preview, and the `total_mismatch` error. |
 | `api-key.json` | Raw key, mode 600. Do not commit, print, or copy this file. |
 | `cleanup.txt` | Written by cleanup, after the files above. |
 

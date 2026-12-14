@@ -176,7 +176,6 @@ PY
 
 mcp_post "$EVIDENCE/mcp-ok.body" "$EVIDENCE/mcp-ok.headers" \
   -H "Authorization: Bearer $raw_key" || fail=1
-unset raw_key
 
 if ! python3 - "$EVIDENCE/mcp-ok.headers" "$EVIDENCE/mcp-ok.body" <<'PY'
 import json, sys
@@ -208,5 +207,103 @@ PY
 then
   fail=1
 fi
+
+# --- Statement spending tools (part 9) -------------------------------------
+# A JSON-RPC call with the minted key. Writes the SSE body to $EVIDENCE/<name>.body.
+mcp_rpc() {
+  local name=$1
+  local payload=$2
+  curl -sS --max-time 30 -o "$EVIDENCE/$name.body" \
+    -X POST "$ORIGIN/api/mcp" \
+    -H "Content-Type: application/json" \
+    -H "Accept: application/json, text/event-stream" \
+    -H "Authorization: Bearer $raw_key" \
+    --data "$payload"
+}
+
+# Reads the JSON-RPC result out of an SSE body and runs a check on it.
+check_rpc() {
+  local name=$1
+  local check=$2
+  python3 - "$name" "$EVIDENCE/$name.body" "$check" <<'PY'
+import json, sys
+name, body_path, check = sys.argv[1:]
+text = open(body_path, encoding="utf-8").read()
+if "data: " not in text:
+    print(f"FAIL {name}: no SSE data: {text[:300]}", file=sys.stderr)
+    sys.exit(1)
+message = json.loads(text.split("data: ", 1)[1].split("\n", 1)[0])
+result = message.get("result")
+if result is None:
+    print(f"FAIL {name}: {message.get('error')}", file=sys.stderr)
+    sys.exit(1)
+ok, detail = eval(check, {"result": result, "json": json})
+if not ok:
+    print(f"FAIL {name}: {detail}", file=sys.stderr)
+    sys.exit(1)
+print(f"PASS {name}: {detail}")
+PY
+}
+
+# 1. The spending tools are listed, and no delete tool is.
+mcp_rpc mcp-tools-list '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' || fail=1
+check_rpc mcp-tools-list '(lambda names: (
+  {"list_sources","list_categories","list_rules","get_file_status","list_missing_statements","import_statement",
+   "record_file_status","list_spending","get_spending_summary","update_transaction","suggest_rule"} <= names
+  and not any(n.startswith(("delete","remove")) for n in names), sorted(names)))(
+  {t["name"] for t in result["tools"]})' || fail=1
+
+# 2. The process_statements prompt is listed.
+mcp_rpc mcp-prompts-list '{"jsonrpc":"2.0","id":3,"method":"prompts/list","params":{}}' || fail=1
+check_rpc mcp-prompts-list '(lambda names: ("process_statements" in names, names))([p["name"] for p in result["prompts"]])' || fail=1
+
+# 3. A made-up card for the verify user, so a dry run has a source.
+sources_json=$(npx convex data fundingSources --format json)
+has_card=$(SOURCES_JSON="$sources_json" USER_ID="$user_id" python3 - <<'PY'
+import json, os
+text = os.environ["SOURCES_JSON"].strip()
+rows = [] if not text or text.startswith("There are no documents") else json.loads(text)
+print("yes" if any(r.get("userId") == os.environ["USER_ID"] and r.get("name") == "Verify Card" for r in rows) else "")
+PY
+)
+if [ -z "$has_card" ]; then
+  printf '%s\n' "{\"userId\":\"$user_id\",\"name\":\"Verify Card\",\"kind\":\"credit_card\",\"issuer\":\"Verify\",\"last4\":\"0000\",\"order\":0}" >"$EVIDENCE/sources.jsonl"
+  npx convex import --table fundingSources --format jsonLines --append --yes "$EVIDENCE/sources.jsonl"
+fi
+
+mcp_rpc mcp-list-sources '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"list_sources","arguments":{}}}' || fail=1
+check_rpc mcp-list-sources '(lambda s: (any(x["name"] == "Verify Card" and x["last4"] == "0000" for x in s), s))(result["structuredContent"]["sources"])' || fail=1
+card_id=$(python3 - "$EVIDENCE/mcp-list-sources.body" <<'PY'
+import json, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+message = json.loads(text.split("data: ", 1)[1].split("\n", 1)[0])
+print(next(s["id"] for s in message["result"]["structuredContent"]["sources"] if s["name"] == "Verify Card"))
+PY
+)
+
+import_payload() {
+  local debits=$1
+  CARD_ID="$card_id" DEBITS="$debits" python3 - <<'PY'
+import json, os
+print(json.dumps({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "import_statement", "arguments": {
+  "sourceId": os.environ["CARD_ID"], "statementMonth": "2026-12", "periodEnd": "2026-12-20",
+  "file": {"driveFileId": "verify-cspx-dry-run", "fileName": "verify-dry-run.pdf"},
+  "totals": {"debits": os.environ["DEBITS"], "credits": "0.00"},
+  "rows": [
+    {"txnDate": "2026-12-02", "description": "VERIFY CAFE", "amount": "6.80"},
+    {"txnDate": "2026-12-03", "description": "VERIFY BOOKS", "amount": "12.20"}],
+  "agentLabel": "verify-cspx", "dryRun": True}}}))
+PY
+}
+
+# 4. A dry-run import previews 2 rows and writes nothing.
+mcp_rpc mcp-import-dry-run "$(import_payload 19.00)" || fail=1
+check_rpc mcp-import-dry-run '(lambda r: (r["status"] == "preview" and r["statementId"] is None and r["rowCount"] == 2 and r["debitsCents"] == 1900, r))(result["structuredContent"])' || fail=1
+
+# 5. A wrong total is refused with the gap.
+mcp_rpc mcp-import-mismatch "$(import_payload 25.20)" || fail=1
+check_rpc mcp-import-mismatch '(lambda e: (result.get("isError") is True and e["code"] == "total_mismatch" and e["expectedCents"] == 2520 and e["gotCents"] == 1900, e))(json.loads(result["content"][0]["text"])["error"])' || fail=1
+
+unset raw_key
 
 exit "$fail"

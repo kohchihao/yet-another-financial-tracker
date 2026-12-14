@@ -3,14 +3,21 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { registerTrackerTools } from "@/lib/mcp/server";
+import { registerSpendingTools } from "@/lib/mcp/spending";
 
 /**
  * MCP endpoint (Streamable HTTP). Clients authenticate with a personal API key
  * created on the dashboard: `Authorization: Bearer yaft_…`.
  */
-const handler = createMcpHandler(registerTrackerTools, {
-  serverInfo: { name: "cspx-tracker", version: "0.1.0" },
-});
+const handler = createMcpHandler(
+  (server) => {
+    registerTrackerTools(server);
+    registerSpendingTools(server);
+  },
+  {
+    serverInfo: { name: "cspx-tracker", version: "0.1.0" },
+  },
+);
 
 async function verifyToken(
   _req: Request,

@@ -1,9 +1,10 @@
 import { v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
-import { query, type QueryCtx } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { query } from "../_generated/server";
 import { requireSessionUser } from "../lib/spending/auth";
 import { addMonths } from "../lib/spending/dates";
-import { assertMonth, isSpending, monthBounds, monthsBetween } from "../lib/spending/spend";
+import { isSpending, monthBounds, monthsBetween } from "../lib/spending/spend";
+import { byCategory, rowsInMonth, sumSpend } from "../lib/spending/totals";
 
 /**
  * Dashboard totals. All amounts are integer SGD cents; the client formats
@@ -12,14 +13,10 @@ import { assertMonth, isSpending, monthBounds, monthsBetween } from "../lib/spen
  * cashback net against their category.
  */
 
-/** Rows read for one month. A month has a few hundred rows at most. */
-const MONTH_ROWS = 2000;
 /** Rows read for the chart range (up to 36 months). */
 const RANGE_ROWS = 10000;
 /** The review count stops here; the UI shows "1000+". */
 const REVIEW_CAP = 1000;
-
-type CategoryTotal = { categoryId: Id<"categories"> | null; cents: number; count: number };
 
 const categoryTotal = v.object({
   categoryId: v.union(v.id("categories"), v.null()),
@@ -112,28 +109,3 @@ export const reviewCount = query({
     return { count: Math.min(rows.length, REVIEW_CAP), capped: rows.length > REVIEW_CAP };
   },
 });
-
-async function rowsInMonth(ctx: QueryCtx, userId: Id<"users">, month: string) {
-  assertMonth(month);
-  return ctx.db
-    .query("spendingTransactions")
-    .withIndex("by_userId_and_month", (q) => q.eq("userId", userId).eq("month", month))
-    .take(MONTH_ROWS);
-}
-
-function sumSpend(rows: Doc<"spendingTransactions">[]): number {
-  return rows.filter(isSpending).reduce((sum, row) => sum + row.amountCents, 0);
-}
-
-function byCategory(rows: Doc<"spendingTransactions">[]): CategoryTotal[] {
-  const totals = new Map<string, CategoryTotal>();
-  for (const row of rows) {
-    if (!isSpending(row)) continue;
-    const key = row.categoryId ?? "none";
-    const entry = totals.get(key) ?? { categoryId: row.categoryId ?? null, cents: 0, count: 0 };
-    entry.cents += row.amountCents;
-    entry.count++;
-    totals.set(key, entry);
-  }
-  return [...totals.values()].sort((a, b) => b.cents - a.cents);
-}

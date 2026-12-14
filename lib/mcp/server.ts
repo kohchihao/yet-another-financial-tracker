@@ -1,5 +1,3 @@
-import { ConvexHttpClient } from "convex/browser";
-import { ConvexError } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -7,15 +5,11 @@ import YahooFinance from "yahoo-finance2";
 import { api } from "@/convex/_generated/api";
 import { deriveMetrics } from "@/lib/calculations";
 import { monthsAgo, todayInAppTimeZone } from "./dates";
+import { getConvex } from "./convex";
+import { errorResult, jsonResult, requireApiKey } from "./result";
 
 type Transaction = FunctionReturnType<typeof api.mcp.listTransactions>[number];
 
-const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
-
-function getConvex(): ConvexHttpClient {
-  if (!convexUrl) throw new Error("NEXT_PUBLIC_CONVEX_URL is not set");
-  return new ConvexHttpClient(convexUrl);
-}
 
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
 
@@ -51,32 +45,6 @@ async function fetchCspxPrice(): Promise<number> {
 
 /** Ratio (0.1234) → percentage rounded to 2dp (12.34). */
 const pct = (ratio: number) => round(ratio * 100, 2);
-
-function jsonResult(data: Record<string, unknown>) {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
-    structuredContent: data,
-  };
-}
-
-/** Converts Convex errors into an MCP tool error the model can read and act on. */
-function errorResult(error: unknown) {
-  const message =
-    error instanceof ConvexError
-      ? String(error.data)
-      : "Something went wrong talking to the tracker backend.";
-  if (!(error instanceof ConvexError)) console.error("[mcp] tool error", error);
-  return {
-    isError: true,
-    content: [{ type: "text" as const, text: message }],
-  };
-}
-
-function requireApiKey(token: string | undefined): string {
-  // withMcpAuth({ required: true }) guarantees this, but keep tools safe on their own.
-  if (!token) throw new ConvexError("Missing API key");
-  return token;
-}
 
 const isoDate = z
   .string()

@@ -66,6 +66,7 @@ export const spendingTables = {
     origin: ruleOrigin,
     status: ruleStatus,
     suggestedBy: v.optional(v.string()), // agentLabel of the suggesting agent
+    reason: v.optional(v.string()), // why the agent suggested it, shown on the Rules page
     apiKeyId: v.optional(v.id("apiKeys")), // key that suggested it
     approvedAt: v.optional(v.number()),
     hits: v.number(),
