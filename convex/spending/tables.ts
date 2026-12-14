@@ -146,11 +146,15 @@ export const spendingTables = {
     .index("by_userId_and_month", ["userId", "month"])
     .index("by_userId_and_txnDate", ["userId", "txnDate"])
     .index("by_userId_and_sourceId_and_month", ["userId", "sourceId", "month"])
+    // txnDate variants keep the Transactions table in date order. A month
+    // filter is a txnDate range ("2026-11-01".."2026-11-31").
+    .index("by_userId_and_sourceId_and_txnDate", ["userId", "sourceId", "txnDate"])
     .index("by_userId_and_categoryId_and_month", [
       "userId",
       "categoryId",
       "month",
     ])
+    .index("by_userId_and_categoryId_and_txnDate", ["userId", "categoryId", "txnDate"])
     .index("by_userId_and_needsReview_and_txnDate", [
       "userId",
       "needsReview",
