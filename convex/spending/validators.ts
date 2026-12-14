@@ -65,7 +65,14 @@ export const ruleOrigin = v.union(
   v.literal("seed"),
   v.literal("review"),
   v.literal("manual"),
+  v.literal("agent"), // suggested through the MCP
 );
+
+/**
+ * Agents can only suggest rules. A suggested rule never matches until
+ * Marcus approves it on the site, which sets it to active.
+ */
+export const ruleStatus = v.union(v.literal("active"), v.literal("suggested"));
 
 export const driveFileStatus = v.union(
   v.literal("imported"),
@@ -87,6 +94,7 @@ export type CategorySource = Infer<typeof categorySource>;
 export type CategoryKind = Infer<typeof categoryKind>;
 export type RuleMatch = Infer<typeof ruleMatch>;
 export type RuleOrigin = Infer<typeof ruleOrigin>;
+export type RuleStatus = Infer<typeof ruleStatus>;
 export type DriveFileStatus = Infer<typeof driveFileStatus>;
 export type StatementOrigin = Infer<typeof statementOrigin>;
 

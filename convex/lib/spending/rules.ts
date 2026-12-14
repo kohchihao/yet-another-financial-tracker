@@ -1,5 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
-import type { RuleMatch, TxnType } from "../../spending/validators";
+import type { RuleMatch, RuleStatus, TxnType } from "../../spending/validators";
 
 /** The rule fields that matching needs. A `merchantRules` doc fits this. */
 export interface MatchableRule {
@@ -10,6 +10,8 @@ export interface MatchableRule {
   categoryId: Id<"categories">;
   setType?: TxnType;
   setExcluded?: boolean;
+  /** Missing means active (plain objects in tests). */
+  status?: RuleStatus;
 }
 
 export interface MatchableRow {
@@ -38,7 +40,8 @@ export function ruleMatches(rule: Pick<MatchableRule, "match" | "pattern">, key:
 }
 
 /**
- * Picks the rule for a row: rules limited to another source are skipped;
+ * Picks the rule for a row: suggested (not yet approved) rules and rules
+ * limited to another source are skipped;
  * then the highest priority wins, then the longest pattern, then an exact
  * match over a prefix over a contains. Returns null when nothing matches.
  */
@@ -48,6 +51,7 @@ export function matchRule<R extends MatchableRule>(
 ): R | null {
   let best: R | null = null;
   for (const rule of rules) {
+    if (rule.status === "suggested") continue;
     if (rule.sourceId !== undefined && rule.sourceId !== row.sourceId) continue;
     if (!ruleMatches(rule, row.merchantKey)) continue;
     if (best === null || compareRules(rule, best) < 0) best = rule;

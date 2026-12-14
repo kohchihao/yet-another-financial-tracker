@@ -8,6 +8,7 @@ import {
   paymentMethod,
   ruleMatch,
   ruleOrigin,
+  ruleStatus,
   sourceKind,
   statementOrigin,
   txnType,
@@ -49,7 +50,10 @@ export const spendingTables = {
     .index("by_userId_and_order", ["userId", "order"])
     .index("by_userId_and_name", ["userId", "name"]),
 
-  /** Maps a merchantKey pattern to a category (and optionally a type). */
+  /**
+   * Maps a merchantKey pattern to a category (and optionally a type).
+   * Only `status: "active"` rules match. Agents add `suggested` rules.
+   */
   merchantRules: defineTable({
     userId: v.id("users"),
     match: ruleMatch,
@@ -60,10 +64,14 @@ export const spendingTables = {
     setExcluded: v.optional(v.boolean()),
     priority: v.number(), // higher wins
     origin: ruleOrigin,
+    status: ruleStatus,
+    suggestedBy: v.optional(v.string()), // agentLabel of the suggesting agent
+    apiKeyId: v.optional(v.id("apiKeys")), // key that suggested it
+    approvedAt: v.optional(v.number()),
     hits: v.number(),
     createdAt: v.number(),
   })
-    .index("by_userId_and_priority", ["userId", "priority"])
+    .index("by_userId_and_status_and_priority", ["userId", "status", "priority"])
     .index("by_userId_and_pattern", ["userId", "pattern"]),
 
   /** Import status of one Google Drive PDF. */
@@ -107,7 +115,10 @@ export const spendingTables = {
     ])
     .index("by_userId_and_statementMonth", ["userId", "statementMonth"]),
 
-  /** One row on a statement, or one manual expense. */
+  /**
+   * One row on a statement, or one manual expense. The dashboard groups by
+   * `month`, which comes from `txnDate` (not the statement month).
+   */
   spendingTransactions: defineTable({
     userId: v.id("users"),
     sourceId: v.id("fundingSources"),

@@ -82,6 +82,13 @@ describe("matchRule", () => {
     expect(matchRule([global, scoped], row)).toBe(scoped);
   });
 
+  test("a suggested rule never matches until approved", () => {
+    const suggested = rule({ match: "prefix", pattern: "GRAB", status: "suggested", priority: 99 });
+    const active = rule({ match: "prefix", pattern: "GRAB", status: "active", categoryId: transport });
+    expect(matchRule([suggested], row)).toBeNull();
+    expect(matchRule([suggested, active], row)).toBe(active);
+  });
+
   test("keeps setType and setExcluded on the match", () => {
     const billPay = rule({
       match: "exact",

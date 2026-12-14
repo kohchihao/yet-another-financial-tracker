@@ -30,6 +30,7 @@ test("spending tables accept a full statement and its rows", async () => {
       categoryId,
       priority: 0,
       origin: "manual",
+      status: "active",
       hits: 0,
       createdAt: 0,
     });
