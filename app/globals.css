@@ -23,6 +23,12 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-spend-1: var(--spend-1);
+  --color-spend-2: var(--spend-2);
+  --color-spend-3: var(--spend-3);
+  --color-spend-4: var(--spend-4);
+  --color-spend-5: var(--spend-5);
+  --color-spend-other: var(--spend-other);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -72,6 +78,13 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  /* Spending categories: validated categorical slots (light surface). */
+  --spend-1: #257de0;
+  --spend-2: #f47230;
+  --spend-3: #00b894;
+  --spend-4: #f2a600;
+  --spend-5: #ee7fac;
+  --spend-other: #b4b4b4;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -107,6 +120,13 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
+  /* Spending categories: the same hues stepped for the dark surface. */
+  --spend-1: #338ced;
+  --spend-2: #e76624;
+  --spend-3: #00a888;
+  --spend-4: #d28e05;
+  --spend-5: #e24d8b;
+  --spend-other: #6b6b6b;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
