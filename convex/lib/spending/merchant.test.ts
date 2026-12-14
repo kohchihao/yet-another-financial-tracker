@@ -71,6 +71,22 @@ describe("merchantKey", () => {
   });
 });
 
+describe("merchantKey: wallet, amount and store suffixes", () => {
+  test.each([
+    ["SAMPLE BOOKS TAMPINES (Apple Pay 1234)", "SAMPLE BOOKS TAMPINES"],
+    ["SAMPLE CAFE GOOGLE PAY 9876", "SAMPLE CAFE"],
+    ["CCY CONVERSION FEE SGD 12.74", "CCY CONVERSION FEE"],
+    ["SAMPLE MART -123 BEDOK", "SAMPLE MART BEDOK"],
+    ["SAMPLE BURGER 912345", "SAMPLE BURGER"],
+  ])("%j → %j", (description, expected) => {
+    expect(merchantKey(description)).toBe(expected);
+  });
+
+  test("the same shop paid by card and by phone wallet gives one key", () => {
+    expect(merchantKey("SAMPLE BOOKS (Apple Pay 1234)")).toBe(merchantKey("SAMPLE BOOKS"));
+  });
+});
+
 describe("normalisePattern", () => {
   test("upper-cases and collapses spaces", () => {
     expect(normalisePattern("  ntuc   fairprice ")).toBe("NTUC FAIRPRICE");

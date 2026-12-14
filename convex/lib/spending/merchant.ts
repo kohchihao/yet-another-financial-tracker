@@ -5,6 +5,8 @@
  *   "GRAB* A-6XZ12 SINGAPORE SG"           → "GRAB"
  *   "NTUC FAIRPRICE - TAMPINES SINGAPORE"  → "NTUC FAIRPRICE TAMPINES"
  *   "NETFLIX.COM 866-579-7172 NL"          → "NETFLIX.COM"
+ *   "UNIQLO TAMPINES (Apple Pay 1234)"     → "UNIQLO TAMPINES"
+ *   "CCY CONVERSION FEE SGD 12.74"         → "CCY CONVERSION FEE"
  *
  * Steps: upper case; drop SINGAPORE/SG/SGP words and a trailing country code; drop
  * reference tokens (long digit runs, phone numbers, printed dates, mixed
@@ -19,6 +21,12 @@ export function merchantKey(description: string): string {
 
   // Printed dates with slashes, before "/" becomes a space: "12/11", "12/11/26".
   text = text.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, " ");
+
+  // Phone wallet suffix: "(Apple Pay 1234)", "GOOGLE PAY 9876".
+  text = text.replace(/\b(APPLE|GOOGLE|SAMSUNG)\s*PAY\b(\s*\d{4})?/g, " ");
+
+  // Printed amounts, with an optional currency: "SGD 30.00", "12.74".
+  text = text.replace(/\b(?:[A-Z]{3}\s*)?\d{1,3}(?:,\d{3})*\.\d{2}\b/g, " ");
 
   // Apostrophes join: "MCDONALD'S" → "MCDONALDS".
   text = text.replace(/['`\u2019]/g, "");
@@ -52,6 +60,8 @@ export function normalisePattern(pattern: string): string {
 function isNoiseToken(token: string): boolean {
   // Lone punctuation: "-", "&" stays (as in "M&S"), "." alone goes.
   if (/^[-.&]+$/.test(token)) return token !== "&";
+  // Branch or store numbers glued to a dash: "7-ELEVEN -768".
+  if (/^-\d+$/.test(token)) return true;
   // Printed dates: 12/11 was split above, so catch 12-11, 12.11.26, 2026-11-12.
   if (/^\d{1,4}[-.]\d{1,2}([-.]\d{2,4})?$/.test(token)) return true;
   // Long digit runs and phone numbers: 4+ digits, with or without dashes.
