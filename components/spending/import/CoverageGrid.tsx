@@ -39,7 +39,7 @@ export function CoverageGrid({ latestMonth }: { latestMonth: string }) {
         Statement months from {monthLabel(fromMonth)} to {monthLabel(toMonth)}.{" "}
         {missing === 0 ? "Nothing is missing." : `${missing} missing. An agent run fills them from the PDFs.`}
       </p>
-      <div ref={scrollToNewest} className="overflow-x-auto rounded-xl border">
+      <div ref={scrollToNewest} className="relative overflow-x-auto rounded-xl border">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <caption className="sr-only">Statement coverage by card and month</caption>
           <thead>

@@ -2,7 +2,7 @@
 
 import type { RowSelectionState } from "@tanstack/react-table";
 import { Checkbox } from "@/components/ui/checkbox";
-import { sourceLabel } from "@/lib/spending/format";
+import { rowTags, sourceLabel } from "@/lib/spending/format";
 import { dayLabel } from "@/lib/spending/month";
 import { Money } from "../Money";
 import type { SpendingLookups } from "../useSpendingLookups";
@@ -44,7 +44,7 @@ export function TransactionCardList({ rows, lookups, selection, onSelectionChang
               />
             </div>
             <p className="truncate text-xs text-muted-foreground">
-              {dayLabel(row.txnDate)} · {sourceLabel(lookups.sourceById.get(row.sourceId))}
+              {[dayLabel(row.txnDate), sourceLabel(lookups.sourceById.get(row.sourceId)), ...rowTags(row)].join(" · ")}
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
               <CategoryCell

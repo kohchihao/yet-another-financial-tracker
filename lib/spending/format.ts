@@ -26,3 +26,22 @@ export const FLAG_LABELS: Record<string, string> = {
   fx_fee: "FX fee",
   price_change: "Price change",
 };
+
+const METHOD_LABELS: Record<string, string> = { paynow: "PayNow", giro: "GIRO", transfer: "Transfer", cash: "Cash" };
+const NON_SPENDING_LABELS: Record<string, string> = {
+  bill_payment: "Bill payment",
+  own_transfer: "Own transfer",
+  income: "Income",
+};
+
+/**
+ * One short label for how a row was paid ("PayNow", "GIRO"), or, for money
+ * that is not spending, what it is ("Bill payment", "Income"). Card
+ * purchases give none. The Excluded pill is shown apart, so not here.
+ */
+export function rowTags(row: { method?: string; type: string }): string[] {
+  const kind = NON_SPENDING_LABELS[row.type];
+  if (kind) return [kind];
+  const method = row.method ? METHOD_LABELS[row.method] : undefined;
+  return method ? [method] : [];
+}

@@ -1,5 +1,5 @@
 /** Tabs of the Import page, also read by its server page from ?tab=. */
-export const IMPORT_TABS = ["coverage", "statements", "files", "rules"] as const;
+export const IMPORT_TABS = ["coverage", "statements", "files", "rules", "accounts"] as const;
 export type ImportTab = (typeof IMPORT_TABS)[number];
 
 export function parseImportTab(value: string | string[] | undefined): ImportTab {

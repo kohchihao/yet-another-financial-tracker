@@ -176,7 +176,7 @@ export async function addManualExpense(ctx: MutationCtx, args: ManualExpenseArgs
     merchantKey: key,
     amountCents,
     type,
-    method: args.method ?? defaultMethod(source.kind),
+    method: args.method ?? defaultMethod(source.kind, description),
     categoryId,
     categorySource,
     excluded,

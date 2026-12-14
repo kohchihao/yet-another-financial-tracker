@@ -97,6 +97,7 @@ export const PROCESS_STATEMENTS_PROMPT = `Import card and bank statements from G
 3. Call get_file_status with all ids (and md5s). Skip files that are imported or skipped. Retry a failed file once.
 4. For each new PDF, read it. Find the issuer and the last 4 digits of the card or account, and match them to a source. No match: record_file_status as skipped, with the reason.
 5. Read the statement date, the total of new charges, the total of payments and credits, the opening and closing balances if printed, and every row.
+   A bank account statement: withdrawals are debits (positive amounts), deposits are credits (negative), with the opening and closing balances. The server reads PayNow, GIRO and transfers from the row text, treats deposits as income and excludes card bill payments and own-account transfers by rule, so send the rows as printed.
 6. Call import_statement with dryRun: true and read the preview.
 7. On total_mismatch, read the PDF again: the usual cause is a missed row at a page break, or a credit with the wrong sign. On a second miss, record_file_status as failed with the gap.
 8. Call import_statement again without dryRun.
@@ -273,7 +274,7 @@ export function registerSpendingTools(server: McpServer): void {
         description: z.string().min(1).max(200).describe("What it was, e.g. 'Hawker lunch' or the PayNow name. Never a full card or account number."),
         amount: z.string().describe("Money out in SGD as written, e.g. '12.50'. Above 0."),
         sourceId: z.string().optional().describe("Omit for Cash."),
-        method: z.enum(["card", "paynow", "giro", "transfer", "cash", "other"]).optional().describe("Default: cash for Cash, other for a bank account, card for a card."),
+        method: z.enum(["card", "paynow", "giro", "transfer", "cash", "other"]).optional().describe("Default: cash for Cash, card for a card; for a bank account it is read from the description (PayNow, GIRO, transfer), else other."),
         categoryId: z.string().optional(),
         notes: z.string().max(500).optional(),
         allowDuplicate: z.boolean().optional(),

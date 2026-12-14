@@ -3,7 +3,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { sourceLabel } from "@/lib/spending/format";
+import { rowTags, sourceLabel } from "@/lib/spending/format";
 import { dayLabel } from "@/lib/spending/month";
 import { Money } from "../Money";
 import type { SpendingLookups } from "../useSpendingLookups";
@@ -58,14 +58,16 @@ export function spendingColumns(lookups: SpendingLookups): ColumnDef<SpendingRow
           <p className="truncate font-medium" title={row.original.description}>
             {row.original.description}
           </p>
-          {(row.original.foreignCurrency || row.original.notes) && (
-            <p className="truncate text-xs text-muted-foreground">
-              {row.original.foreignCurrency &&
-                `${row.original.foreignCurrency} ${row.original.foreignAmount?.toFixed(2) ?? ""}`}
-              {row.original.foreignCurrency && row.original.notes && " · "}
-              {row.original.notes}
-            </p>
-          )}
+          {(() => {
+            const parts = [
+              ...rowTags(row.original),
+              row.original.foreignCurrency
+                ? `${row.original.foreignCurrency} ${row.original.foreignAmount?.toFixed(2) ?? ""}`.trim()
+                : null,
+              row.original.notes ?? null,
+            ].filter(Boolean);
+            return parts.length > 0 ? <p className="truncate text-xs text-muted-foreground">{parts.join(" · ")}</p> : null;
+          })()}
         </div>
       ),
     },

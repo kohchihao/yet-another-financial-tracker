@@ -15,6 +15,7 @@ import { IMPORT_TABS, type ImportTab } from "@/lib/spending/importTabs";
 import { monthLabel } from "@/lib/spending/month";
 import { PrivacyToggle } from "../PrivacyToggle";
 import { useSpendingLookups } from "../useSpendingLookups";
+import { AccountsTab } from "./AccountsTab";
 import { CoverageGrid } from "./CoverageGrid";
 import { FilesTab } from "./FilesTab";
 import { RulesTab } from "./RulesTab";
@@ -59,6 +60,7 @@ export function ImportPage({ tab, latestMonth }: ImportPageProps) {
           <TabsTrigger value="statements">Statements</TabsTrigger>
           <TabsTrigger value="files">Files</TabsTrigger>
           <TabsTrigger value="rules">Rules</TabsTrigger>
+          <TabsTrigger value="accounts">Accounts</TabsTrigger>
         </TabsList>
         <TabsContent value="coverage">
           <CoverageGrid latestMonth={latestMonth} />
@@ -71,6 +73,9 @@ export function ImportPage({ tab, latestMonth }: ImportPageProps) {
         </TabsContent>
         <TabsContent value="rules">
           <RulesTab />
+        </TabsContent>
+        <TabsContent value="accounts">
+          <AccountsTab />
         </TabsContent>
       </Tabs>
     </div>

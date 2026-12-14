@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as authErrors from "../authErrors.js";
 import type * as lib_apiKeys from "../lib/apiKeys.js";
 import type * as lib_spending_auth from "../lib/spending/auth.js";
+import type * as lib_spending_bank from "../lib/spending/bank.js";
 import type * as lib_spending_catalog from "../lib/spending/catalog.js";
 import type * as lib_spending_dates from "../lib/spending/dates.js";
 import type * as lib_spending_dedupe from "../lib/spending/dedupe.js";
@@ -58,6 +59,7 @@ declare const fullApi: ApiFromModules<{
   authErrors: typeof authErrors;
   "lib/apiKeys": typeof lib_apiKeys;
   "lib/spending/auth": typeof lib_spending_auth;
+  "lib/spending/bank": typeof lib_spending_bank;
   "lib/spending/catalog": typeof lib_spending_catalog;
   "lib/spending/dates": typeof lib_spending_dates;
   "lib/spending/dedupe": typeof lib_spending_dedupe;

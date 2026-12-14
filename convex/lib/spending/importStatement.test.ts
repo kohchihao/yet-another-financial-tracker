@@ -40,7 +40,7 @@ describe("inferType", () => {
     ["FOREIGN TXN FEE", 120, "credit_card", "fee"],
     ["INTEREST CHARGED", 300, "credit_card", "interest"],
     ["SAMPLE CAFE", 450, "credit_card", "purchase"],
-    ["PAYMENT - THANK YOU", -50000, "bank_account", "refund"],
+    ["PAYMENT - THANK YOU", -50000, "bank_account", "income"], // money in on a bank account is income (part 12)
   ] as const)("%s (%i on %s) → %s", (description, cents, kind, type) => {
     expect(inferType(description, cents, kind)).toBe(type);
   });

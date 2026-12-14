@@ -235,7 +235,14 @@ function ActiveRules({
       </Button>
     </div>
   );
-  const origin = (rule: Rule) => (rule.origin === "agent" ? "agent, approved" : rule.origin === "seed" ? "from the sheet" : rule.origin);
+  const origin = (rule: Rule) =>
+    rule.origin === "agent"
+      ? "agent, approved"
+      : rule.origin !== "seed"
+        ? rule.origin
+        : rule.sourceId !== undefined
+          ? "account setup"
+          : "from the sheet";
 
   if (isMobile) {
     return (

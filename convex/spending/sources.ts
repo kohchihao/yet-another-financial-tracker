@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { assertOwned, requireSessionUser } from "../lib/spending/auth";
+import { seedBankRules } from "../lib/spending/bank";
 import {
   applyOrder,
   assertValidSourceFields,
@@ -31,7 +32,9 @@ export const create = mutation({
   returns: v.id("fundingSources"),
   handler: async (ctx, args) => {
     const userId = await requireSessionUser(ctx);
-    return insertSource(ctx, userId, args);
+    const id = await insertSource(ctx, userId, args);
+    if (args.kind === "bank_account") await seedBankRules(ctx, userId, { _id: id, kind: args.kind });
+    return id;
   },
 });
 

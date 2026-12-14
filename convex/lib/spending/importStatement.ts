@@ -11,6 +11,7 @@ import {
   type StatementOrigin,
   type TxnType,
 } from "../../spending/validators";
+import { detectBankMethod } from "./bank";
 import { listCategories } from "./catalog";
 import { isIsoDate, isIsoMonth } from "./dates";
 import { dedupeKey } from "./dedupe";
@@ -148,6 +149,12 @@ const CASHBACK_TEXT = /\b(CASHBACK|CASH BACK|REBATE)\b/i;
  * category.
  */
 export function inferType(description: string, amountCents: number, kind: SourceKind): TxnType {
+  if (kind === "bank_account") {
+    // Money into the account (salary, interest, a friend paying back) is
+    // income: excluded, and out of the version 1 charts.
+    if (amountCents < 0) return "income";
+    if (/\bBILL PAYMENT\b/i.test(description)) return "bill_payment";
+  }
   if (amountCents < 0) {
     if (kind === "credit_card" && BILL_PAYMENT_TEXT.test(description)) return "bill_payment";
     if (CASHBACK_TEXT.test(description)) return "cashback";
@@ -158,14 +165,15 @@ export function inferType(description: string, amountCents: number, kind: Source
   return "purchase";
 }
 
-export function defaultMethod(kind: SourceKind): PaymentMethod {
+/** The method when the row gives none. Bank rows read it from the text. */
+export function defaultMethod(kind: SourceKind, description = ""): PaymentMethod {
   switch (kind) {
     case "credit_card":
       return "card";
     case "cash":
       return "cash";
     case "bank_account":
-      return "other";
+      return detectBankMethod(description);
   }
 }
 
@@ -413,7 +421,7 @@ export async function runStatementImport(ctx: MutationCtx, args: ImportContext):
         foreignCurrency,
         foreignAmount,
         type,
-        method: row.method ?? defaultMethod(source.kind),
+        method: row.method ?? defaultMethod(source.kind, description),
         categoryId,
         categorySource,
         excluded,
