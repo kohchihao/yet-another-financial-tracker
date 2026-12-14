@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { spendingTables } from "./spending/tables";
 
 export default defineSchema({
   users: defineTable({
@@ -35,4 +36,7 @@ export default defineSchema({
   })
     .index("by_hashedKey", ["hashedKey"])
     .index("by_userId", ["userId"]),
+
+  // Statement spending (cards, bank accounts, cash). See convex/spending/tables.ts.
+  ...spendingTables,
 });
