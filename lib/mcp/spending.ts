@@ -263,6 +263,41 @@ export function registerSpendingTools(server: McpServer): void {
   );
 
   server.registerTool(
+    "add_expense",
+    {
+      title: "Add one expense",
+      description:
+        "Adds one expense that is not on a statement yet: cash, or a PayNow before the bank statement arrives. Omit sourceId for Cash; otherwise use an id from list_sources. A categoryId goes to Marcus's review list, like any agent category; without one, an active rule may set it. When the statement row arrives on the same source, date and amount, both rows are flagged possible_duplicate and Marcus keeps one. Sending the same expense again within a minute returns duplicate_retry unless allowDuplicate is true.",
+      inputSchema: z.object({
+        txnDate: z.string().describe("YYYY-MM-DD, not in the future (Singapore time)."),
+        description: z.string().min(1).max(200).describe("What it was, e.g. 'Hawker lunch' or the PayNow name. Never a full card or account number."),
+        amount: z.string().describe("Money out in SGD as written, e.g. '12.50'. Above 0."),
+        sourceId: z.string().optional().describe("Omit for Cash."),
+        method: z.enum(["card", "paynow", "giro", "transfer", "cash", "other"]).optional().describe("Default: cash for Cash, other for a bank account, card for a card."),
+        categoryId: z.string().optional(),
+        notes: z.string().max(500).optional(),
+        allowDuplicate: z.boolean().optional(),
+      }),
+      annotations: WRITE,
+    },
+    withKey(
+      async (
+        apiKey,
+        args: {
+          txnDate: string;
+          description: string;
+          amount: string;
+          sourceId?: string;
+          method?: "card" | "paynow" | "giro" | "transfer" | "cash" | "other";
+          categoryId?: string;
+          notes?: string;
+          allowDuplicate?: boolean;
+        },
+      ) => ({ transaction: await getConvex().mutation(api.spending.mcp.addExpense, { apiKey, ...args }) }),
+    ),
+  );
+
+  server.registerTool(
     "suggest_rule",
     {
       title: "Suggest a merchant rule",

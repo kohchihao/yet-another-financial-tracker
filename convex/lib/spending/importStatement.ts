@@ -6,7 +6,6 @@ import {
   paymentMethod,
   txnType,
   type CategorySource,
-  type Flag,
   type PaymentMethod,
   type SourceKind,
   type StatementOrigin,
@@ -18,7 +17,7 @@ import { dedupeKey } from "./dedupe";
 import { computeFlags, foreignDateKey } from "./flags";
 import { merchantKey } from "./merchant";
 import { formatSgd, toCents } from "./money";
-import { needsReviewFor } from "./review";
+import { flagTwins, needsReviewFor } from "./review";
 import { matchRule } from "./rules";
 
 /**
@@ -464,12 +463,7 @@ export async function runStatementImport(ctx: MutationCtx, args: ImportContext):
   }
   // The stored twin of a possible duplicate goes to review too, so either
   // row can be kept.
-  for (const id of flaggedAsDuplicate) {
-    const other = await ctx.db.get(id);
-    if (!other || other.flags.includes("possible_duplicate")) continue;
-    const flags: Flag[] = [...other.flags, "possible_duplicate"];
-    await ctx.db.patch(id, { flags, needsReview: true, reviewedAt: undefined });
-  }
+  await flagTwins(ctx, flaggedAsDuplicate);
   for (const [ruleId, hits] of ruleHits) {
     const rule = await ctx.db.get(ruleId);
     if (rule) await ctx.db.patch(ruleId, { hits: rule.hits + hits });

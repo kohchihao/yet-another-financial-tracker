@@ -79,7 +79,7 @@ describe("MCP spending: auth and surface", () => {
     const names = Object.keys(spendingMcp);
     expect(names.sort()).toEqual(
       [
-        "getFileStatus", "getSpendingSummary", "importStatement", "listCategoriesForKey", "listMissingStatements",
+        "addExpense", "getFileStatus", "getSpendingSummary", "importStatement", "listCategoriesForKey", "listMissingStatements",
         "listRules", "listSourcesForKey", "listSpending", "recordFileStatus", "suggestRule", "updateTransaction",
       ].sort(),
     );

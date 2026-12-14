@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import type { CategorySource, Flag } from "../../spending/validators";
+import { findTwins } from "./flags";
 import { normalisePattern } from "./merchant";
 
 /** Rows of one merchant that "Use for all" may change in one mutation. */
@@ -128,26 +129,40 @@ export async function applyExcludedToMerchantRows(
 }
 
 /**
- * After a row is deleted, its twins (same source, date, amount and
- * merchant) lose the possible_duplicate flag when no other twin is left.
- * Call after the delete.
+ * Marks stored rows as possible duplicates of a new row, so either row can
+ * be kept from the review list.
+ */
+export async function flagTwins(ctx: MutationCtx, ids: Iterable<Id<"spendingTransactions">>): Promise<void> {
+  for (const id of new Set(ids)) {
+    const other = await ctx.db.get(id);
+    if (!other || other.flags.includes("possible_duplicate")) continue;
+    const flags: Flag[] = [...other.flags, "possible_duplicate"];
+    await ctx.db.patch(id, { flags, needsReview: true, reviewedAt: undefined });
+  }
+}
+
+/**
+ * After a row is deleted, each of its twins (see findTwins) loses the
+ * possible_duplicate flag when it has no twin left. Call after the delete.
  */
 export async function clearDuplicateTwins(
   ctx: MutationCtx,
-  deleted: Pick<Doc<"spendingTransactions">, "userId" | "sourceId" | "txnDate" | "amountCents" | "merchantKey">,
+  deleted: Pick<
+    Doc<"spendingTransactions">,
+    "userId" | "sourceId" | "txnDate" | "amountCents" | "merchantKey" | "statementId"
+  >,
 ): Promise<number> {
-  const sameDay = await ctx.db
-    .query("spendingTransactions")
-    .withIndex("by_userId_and_merchantKey_and_txnDate", (q) =>
-      q.eq("userId", deleted.userId).eq("merchantKey", deleted.merchantKey).eq("txnDate", deleted.txnDate),
-    )
-    .take(50);
-  const twins = sameDay.filter((r) => r.sourceId === deleted.sourceId && r.amountCents === deleted.amountCents);
-  const flagged = twins.filter((r) => r.flags.includes("possible_duplicate"));
-  // Two or more twins left: they may still duplicate each other.
-  if (twins.length !== 1) return 0;
+  const twins = await findTwins(ctx, deleted.userId, { ...deleted, manual: deleted.statementId === undefined });
   let cleared = 0;
-  for (const row of flagged) {
+  for (const row of twins) {
+    if (!row.flags.includes("possible_duplicate")) continue;
+    const left = await findTwins(
+      ctx,
+      row.userId,
+      { ...row, manual: row.statementId === undefined },
+      { id: row._id, statementId: row.statementId },
+    );
+    if (left.length > 0) continue;
     const flags = row.flags.filter((f) => f !== "possible_duplicate");
     await ctx.db.patch(row._id, { flags, needsReview: needsReviewFor(flags, row.categorySource) });
     cleared++;

@@ -16,13 +16,14 @@ import { listCategories, listSources } from "../lib/spending/catalog";
 import { addMonths, isIsoMonth } from "../lib/spending/dates";
 import { filteredQuery } from "../lib/spending/filteredQuery";
 import { importResult, importStatementInput, runStatementImport } from "../lib/spending/importStatement";
+import { addManualExpense, todaySgt } from "../lib/spending/manualExpense";
 import { merchantKey, normalisePattern } from "../lib/spending/merchant";
 import { formatSgd } from "../lib/spending/money";
 import { categoryPatch } from "../lib/spending/review";
 import { matchRule, ruleMatches } from "../lib/spending/rules";
 import { assertMonth, isSpending, monthsBetween } from "../lib/spending/spend";
 import { byCategory, rowsInMonth, sumSpend } from "../lib/spending/totals";
-import { ruleMatch, txnType } from "./validators";
+import { paymentMethod, ruleMatch, txnType } from "./validators";
 
 const LIST_LIMIT_MAX = 200;
 const FILE_LOOKUP_MAX = 100;
@@ -423,6 +424,51 @@ export const updateTransaction = mutation({
     await ctx.db.patch(id, patch);
     const names = await nameMaps(ctx, userId);
     return publicRow((await ctx.db.get(id))!, names);
+  },
+});
+
+/**
+ * add_expense: one expense with no statement (cash, or a PayNow before the
+ * bank statement). No sourceId means Cash. A category from the agent goes
+ * to review like any agent category. Sending the same expense again within
+ * a minute is refused as a retry unless allowDuplicate is set.
+ */
+export const addExpense = mutation({
+  args: {
+    apiKey: v.string(),
+    txnDate: v.string(),
+    description: v.string(),
+    amount: v.string(),
+    sourceId: v.optional(v.string()),
+    method: v.optional(paymentMethod),
+    categoryId: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    allowDuplicate: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const { userId } = await requireApiKeyUser(ctx, args.apiKey);
+    const source = args.sourceId === undefined ? undefined : await ownedSource(ctx, userId, args.sourceId);
+    const category = args.categoryId === undefined ? undefined : await ownedCategory(ctx, userId, args.categoryId);
+    const now = Date.now();
+    const result = await addManualExpense(ctx, {
+      userId,
+      by: "agent",
+      source,
+      category,
+      txnDate: args.txnDate,
+      description: args.description,
+      amount: args.amount,
+      method: args.method,
+      notes: args.notes,
+      allowDuplicate: args.allowDuplicate,
+      today: todaySgt(now),
+      now,
+    });
+    const names = await nameMaps(ctx, userId);
+    return {
+      ...publicRow((await ctx.db.get(result.id))!, names),
+      possibleDuplicateOf: result.duplicateOf,
+    };
   },
 });
 

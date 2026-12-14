@@ -60,8 +60,9 @@ export const coverage = query({
     const byKey = new Map(statements.map((s) => [`${s.sourceId}|${s.statementMonth}`, s]));
     const withStatements = new Set<string>(statements.map((s) => s.sourceId));
 
+    // Cash has no statements, so it has no coverage row.
     const sources = (await listSources(ctx, userId, { includeArchived: true })).filter(
-      (source) => source.archivedAt === undefined || withStatements.has(source._id),
+      (source) => source.kind !== "cash" && (source.archivedAt === undefined || withStatements.has(source._id)),
     );
     return {
       months,

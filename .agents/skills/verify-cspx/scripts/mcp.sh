@@ -249,7 +249,7 @@ PY
 mcp_rpc mcp-tools-list '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' || fail=1
 check_rpc mcp-tools-list '(lambda names: (
   {"list_sources","list_categories","list_rules","get_file_status","list_missing_statements","import_statement",
-   "record_file_status","list_spending","get_spending_summary","update_transaction","suggest_rule"} <= names
+   "record_file_status","list_spending","get_spending_summary","update_transaction","suggest_rule","add_expense"} <= names
   and not any(n.startswith(("delete","remove")) for n in names), sorted(names)))(
   {t["name"] for t in result["tools"]})' || fail=1
 
@@ -303,6 +303,22 @@ check_rpc mcp-import-dry-run '(lambda r: (r["status"] == "preview" and r["statem
 # 5. A wrong total is refused with the gap.
 mcp_rpc mcp-import-mismatch "$(import_payload 25.20)" || fail=1
 check_rpc mcp-import-mismatch '(lambda e: (result.get("isError") is True and e["code"] == "total_mismatch" and e["expectedCents"] == 2520 and e["gotCents"] == 1900, e))(json.loads(result["content"][0]["text"])["error"])' || fail=1
+
+# 6. add_expense saves one cash row; the same call again within a minute is
+#    refused as a retry. The amount is unique per run so earlier runs do not
+#    count as retries.
+expense_payload() {
+  AMOUNT="$1" python3 - <<'PY'
+import json, os
+print(json.dumps({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "add_expense", "arguments": {
+  "txnDate": "2026-12-01", "description": "Verify kopi", "amount": os.environ["AMOUNT"]}}}))
+PY
+}
+expense_amount="1.$(printf '%02d' $(( $(date +%s) % 100 )))"
+mcp_rpc mcp-add-expense "$(expense_payload "$expense_amount")" || fail=1
+check_rpc mcp-add-expense '(lambda t: (t["source"] == "Cash" and t["statementId"] is None and t["method"] == "cash", t))(result["structuredContent"]["transaction"])' || fail=1
+mcp_rpc mcp-add-expense-retry "$(expense_payload "$expense_amount")" || fail=1
+check_rpc mcp-add-expense-retry '(lambda e: (result.get("isError") is True and e["code"] == "duplicate_retry", e))(json.loads(result["content"][0]["text"])["error"])' || fail=1
 
 unset raw_key
 
