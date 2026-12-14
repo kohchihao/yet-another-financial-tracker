@@ -42,7 +42,7 @@ function FilterSelect({
 }) {
   return (
     <Select items={items} value={value ?? ALL} onValueChange={(next) => onChange(next === ALL || next === null ? undefined : String(next))}>
-      <SelectTrigger aria-label={label} className={cn("w-full md:w-44", className)}>
+      <SelectTrigger aria-label={label} className={cn("w-full md:w-52", className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
