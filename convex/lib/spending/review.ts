@@ -126,3 +126,31 @@ export async function applyExcludedToMerchantRows(
   }
   return changed;
 }
+
+/**
+ * After a row is deleted, its twins (same source, date, amount and
+ * merchant) lose the possible_duplicate flag when no other twin is left.
+ * Call after the delete.
+ */
+export async function clearDuplicateTwins(
+  ctx: MutationCtx,
+  deleted: Pick<Doc<"spendingTransactions">, "userId" | "sourceId" | "txnDate" | "amountCents" | "merchantKey">,
+): Promise<number> {
+  const sameDay = await ctx.db
+    .query("spendingTransactions")
+    .withIndex("by_userId_and_merchantKey_and_txnDate", (q) =>
+      q.eq("userId", deleted.userId).eq("merchantKey", deleted.merchantKey).eq("txnDate", deleted.txnDate),
+    )
+    .take(50);
+  const twins = sameDay.filter((r) => r.sourceId === deleted.sourceId && r.amountCents === deleted.amountCents);
+  const flagged = twins.filter((r) => r.flags.includes("possible_duplicate"));
+  // Two or more twins left: they may still duplicate each other.
+  if (twins.length !== 1) return 0;
+  let cleared = 0;
+  for (const row of flagged) {
+    const flags = row.flags.filter((f) => f !== "possible_duplicate");
+    await ctx.db.patch(row._id, { flags, needsReview: needsReviewFor(flags, row.categorySource) });
+    cleared++;
+  }
+  return cleared;
+}

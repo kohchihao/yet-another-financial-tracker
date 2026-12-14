@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Toaster } from "@/components/ui/sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -59,7 +58,6 @@ export function TransactionsPage({ filters, actions }: TransactionsPageProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4 p-4 lg:p-6">
-      <Toaster />
       <TransactionsHeader filters={filters} lookups={lookups}>
         {actions}
       </TransactionsHeader>

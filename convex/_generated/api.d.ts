@@ -33,6 +33,8 @@ import type * as spending_backfill from "../spending/backfill.js";
 import type * as spending_categories from "../spending/categories.js";
 import type * as spending_imports from "../spending/imports.js";
 import type * as spending_mcp from "../spending/mcp.js";
+import type * as spending_review from "../spending/review.js";
+import type * as spending_rules from "../spending/rules.js";
 import type * as spending_sources from "../spending/sources.js";
 import type * as spending_statements from "../spending/statements.js";
 import type * as spending_summary from "../spending/summary.js";
@@ -74,6 +76,8 @@ declare const fullApi: ApiFromModules<{
   "spending/categories": typeof spending_categories;
   "spending/imports": typeof spending_imports;
   "spending/mcp": typeof spending_mcp;
+  "spending/review": typeof spending_review;
+  "spending/rules": typeof spending_rules;
   "spending/sources": typeof spending_sources;
   "spending/statements": typeof spending_statements;
   "spending/summary": typeof spending_summary;

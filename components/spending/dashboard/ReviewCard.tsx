@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 interface ReviewCardProps {
   review: { count: number; capped: boolean } | undefined;
-  /** Opens the review list. Until the review dialog exists, a link to the flagged rows. */
+  /** Opens the review list (the review dialog). Without one, a link to the flagged rows. */
   action?: React.ReactNode;
 }
 

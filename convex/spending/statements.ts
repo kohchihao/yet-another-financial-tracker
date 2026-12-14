@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
-import { query } from "../_generated/server";
-import { requireSessionUser } from "../lib/spending/auth";
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "../_generated/server";
+import { assertOwned, requireSessionUser } from "../lib/spending/auth";
+import { clearDuplicateTwins } from "../lib/spending/review";
 import { listSources } from "../lib/spending/catalog";
 import { monthsBetween } from "../lib/spending/spend";
 import { driveFileStatus } from "./validators";
@@ -98,5 +99,60 @@ export const filesByStatus = query({
       .withIndex("by_userId_and_status", (q) => q.eq("userId", userId).eq("status", status))
       .order("desc")
       .take(200);
+  },
+});
+
+/** Rows one statement can hold (the import takes at most 500). */
+const STATEMENT_ROW_LIMIT = 1000;
+
+/**
+ * Deletes a statement and its rows. Its Drive file becomes "failed:
+ * deleted by user", so the next agent run can import it again. Rules and
+ * categories stay, so a re-import uses them.
+ */
+export const remove = mutation({
+  args: { id: v.id("statements") },
+  returns: v.object({ rowsDeleted: v.number() }),
+  handler: async (ctx, { id }) => {
+    const userId = await requireSessionUser(ctx);
+    const statement = assertOwned(await ctx.db.get(id), userId);
+    const rows = await ctx.db
+      .query("spendingTransactions")
+      .withIndex("by_statementId", (q) => q.eq("statementId", id))
+      .take(STATEMENT_ROW_LIMIT + 1);
+    if (rows.length > STATEMENT_ROW_LIMIT) {
+      throw new ConvexError(`This statement has more than ${STATEMENT_ROW_LIMIT} rows. Delete it in parts.`);
+    }
+    for (const row of rows) await ctx.db.delete(row._id);
+    for (const row of rows) await clearDuplicateTwins(ctx, row);
+    await ctx.db.delete(id);
+
+    if (statement.driveFileId) {
+      const driveFileId = statement.driveFileId;
+      const file = await ctx.db
+        .query("driveFiles")
+        .withIndex("by_userId_and_driveFileId", (q) => q.eq("userId", userId).eq("driveFileId", driveFileId))
+        .unique();
+      if (file) {
+        await ctx.db.patch(file._id, { status: "failed", reason: "deleted by user", statementId: undefined, updatedAt: Date.now() });
+      }
+    }
+    return { rowsDeleted: rows.length };
+  },
+});
+
+/** The most recently imported statement (by import time), for the Import page. */
+export const latest = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireSessionUser(ctx);
+    const recent = await ctx.db
+      .query("statements")
+      .withIndex("by_userId_and_statementMonth", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(100);
+    const nonBackfill = recent.filter((s) => s.origin !== "backfill");
+    const pool = nonBackfill.length > 0 ? nonBackfill : recent;
+    return pool.reduce<(typeof pool)[number] | null>((best, s) => (best === null || s.importedAt > best.importedAt ? s : best), null);
   },
 });

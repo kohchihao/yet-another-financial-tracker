@@ -1,4 +1,5 @@
 import { SpendingDashboard } from "@/components/spending/dashboard/SpendingDashboard";
+import { ReviewButton } from "@/components/spending/review/ReviewButton";
 import { currentMonthSgt, parseMonthParam } from "@/lib/spending/month";
 
 export default async function SpendingPage({
@@ -8,5 +9,5 @@ export default async function SpendingPage({
 }) {
   const latestMonth = currentMonthSgt();
   const month = parseMonthParam((await searchParams).month, latestMonth);
-  return <SpendingDashboard month={month} latestMonth={latestMonth} />;
+  return <SpendingDashboard month={month} latestMonth={latestMonth} reviewAction={<ReviewButton />} />;
 }

@@ -7,6 +7,7 @@ import {
   applyCategoryToMerchantRows,
   applyExcludedToMerchantRows,
   categoryPatch,
+  clearDuplicateTwins,
   reviewedPatch,
   upsertReviewRule,
 } from "../lib/spending/review";
@@ -253,6 +254,7 @@ export const remove = mutation({
       if (statement) await ctx.db.patch(statement._id, { rowCount: Math.max(0, statement.rowCount - 1) });
     }
     await ctx.db.delete(id);
+    await clearDuplicateTwins(ctx, row);
     return null;
   },
 });
