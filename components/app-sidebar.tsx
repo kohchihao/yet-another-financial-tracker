@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useQuery } from "convex/react"
+import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { NavUser } from "@/components/nav-user"
 import {
@@ -10,15 +11,24 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { TrendingUp, BarChart2 } from "lucide-react"
+import { TrendingUp, BarChart2, Wallet, ListOrdered, Inbox } from "lucide-react"
+import { CSPX_ROUTE, SPENDING_ROUTES, isActiveRoute } from "@/lib/spending/nav"
+
+const SPENDING_ICONS = {
+  "/dashboard/spending": Wallet,
+  "/dashboard/spending/transactions": ListOrdered,
+  "/dashboard/spending/import": Inbox,
+} as const
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const viewer = useQuery(api.users.viewer)
+  const pathname = usePathname()
 
   const user = {
     name: viewer?.name ?? "User",
@@ -48,13 +58,36 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip="CSPX Tracker"
-                  render={<a href="/dashboard" />}
+                  tooltip={CSPX_ROUTE.title}
+                  isActive={isActiveRoute(pathname, CSPX_ROUTE.href)}
+                  render={<a href={CSPX_ROUTE.href} />}
                 >
                   <BarChart2 />
-                  <span>CSPX Tracker</span>
+                  <span>{CSPX_ROUTE.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Statements</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {SPENDING_ROUTES.map(({ title, href }) => {
+                const Icon = SPENDING_ICONS[href]
+                return (
+                  <SidebarMenuItem key={href}>
+                    <SidebarMenuButton
+                      tooltip={title}
+                      isActive={isActiveRoute(pathname, href)}
+                      render={<a href={href} />}
+                    >
+                      <Icon />
+                      <span>{title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
