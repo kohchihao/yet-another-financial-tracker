@@ -92,6 +92,18 @@ describe("bank method and type from the text", () => {
     expect(inferType("INTEREST CREDIT", -12, "bank_account")).toBe("income");
     expect(inferType("BILL PAYMENT SAMPLE CARD", 50000, "bank_account")).toBe("bill_payment");
     expect(inferType("PAYNOW TRANSFER TO A SHOP", 1240, "bank_account")).toBe("purchase");
+    expect(inferType("PAYNOW RECEIVED FROM A FRIEND", -2500, "bank_account")).toBe("income");
+    // Card bills paid from the bank, by text or by issuer + card.
+    expect(inferType("CREDIT CARD PAYMENT", 50000, "bank_account")).toBe("bill_payment");
+    expect(inferType("PAYMENT TO CITIBANK CARD 1937", 39563, "bank_account")).toBe("bill_payment");
+    expect(inferType("UOB VISA PAYMENT", 12000, "bank_account")).toBe("bill_payment");
+    // Own-account transfers.
+    expect(inferType("FUNDS TRANSFER TO OWN ACCOUNT", 100000, "bank_account")).toBe("own_transfer");
+    expect(inferType("FAST TRANSFER TO OWN A/C", 20000, "bank_account")).toBe("own_transfer");
+    // A GIRO bill and a transfer to someone else are spending.
+    expect(inferType("GIRO - SAMPLE POWER UTILITIES", 9235, "bank_account")).toBe("purchase");
+    expect(inferType("FAST PAYMENT TO A FRIEND", 2000, "bank_account")).toBe("purchase");
+    expect(inferType("OCBC ATM WITHDRAWAL", 10000, "bank_account")).toBe("purchase");
     expect(inferType("SAMPLE SHOP REFUND", -1000, "credit_card")).toBe("refund");
     expect(inferType("PAYMENT RECEIVED THANK YOU", -50000, "credit_card")).toBe("bill_payment");
   });
@@ -170,6 +182,48 @@ describe("importing a bank statement", () => {
     const summary = await t.query(api.spending.mcp.getSpendingSummary, { apiKey: KEY, month: "2026-11" });
     // 12.40 + 88.10 + 20.00: the bill payment, the own transfer and the salary do not count.
     expect(summary.spendCents).toBe(12050);
+  });
+
+  test("with no seeded rules the text alone keeps card bills, own transfers and income out of spending; rules and agent types still win", async () => {
+    const { t, userId, bills } = await setup();
+    // Inserted directly, so no exclusion rules are seeded.
+    const bank = await t.run((ctx) =>
+      ctx.db.insert("fundingSources", { userId, name: "Bare Bank", kind: "bank_account", issuer: "OCBC", last4: "1357", order: 5 }),
+    );
+    await t.run((ctx) =>
+      ctx.db.insert("merchantRules", {
+        userId, match: "exact", pattern: "UOB VISA PAYMENT", sourceId: bank, categoryId: bills, setType: "purchase",
+        priority: 0, origin: "manual", status: "active", hits: 0, createdAt: 0,
+      }),
+    );
+    const rows = [
+      { txnDate: "2026-11-02", description: "PAYMENT TO CITIBANK CARD 1937", amount: "300.00" },
+      { txnDate: "2026-11-03", description: "FAST TRANSFER TO OWN A/C", amount: "200.00" },
+      { txnDate: "2026-11-04", description: "UOB VISA PAYMENT", amount: "50.00" },
+      { txnDate: "2026-11-05", description: "SAMPLE CAFE", amount: "8.00", type: "own_transfer" as const },
+      { txnDate: "2026-11-06", description: "SAMPLE BAKERY", amount: "6.00" },
+      { txnDate: "2026-11-25", description: "PAYNOW RECEIVED FROM A FRIEND", amount: "-25.00" },
+    ];
+    await t.mutation(api.spending.mcp.importStatement, {
+      apiKey: KEY,
+      input: {
+        sourceId: bank, statementMonth: "2026-11", periodEnd: "2026-11-30",
+        file: { driveFileId: "sample-bare-bank-nov", fileName: "sample-bare-bank-nov.pdf" },
+        totals: { debits: "564.00", credits: "25.00" },
+        rows,
+      },
+    });
+    const byText = await t.run(async (ctx) =>
+      Object.fromEntries((await ctx.db.query("spendingTransactions").collect()).map((row) => [row.description, row])),
+    );
+    expect(byText["PAYMENT TO CITIBANK CARD 1937"]).toMatchObject({ type: "bill_payment", excluded: true });
+    expect(byText["FAST TRANSFER TO OWN A/C"]).toMatchObject({ type: "own_transfer", excluded: true });
+    expect(byText["UOB VISA PAYMENT"]).toMatchObject({ type: "purchase", excluded: false, categorySource: "rule" });
+    expect(byText["SAMPLE CAFE"]).toMatchObject({ type: "own_transfer", excluded: true });
+    expect(byText["SAMPLE BAKERY"]).toMatchObject({ type: "purchase", excluded: false });
+    expect(byText["PAYNOW RECEIVED FROM A FRIEND"]).toMatchObject({ type: "income", excluded: true });
+    const summary = await t.query(api.spending.mcp.getSpendingSummary, { apiKey: KEY, month: "2026-11" });
+    expect(summary.spendCents).toBe(5600);
   });
 
   test("a row given a method keeps it", async () => {

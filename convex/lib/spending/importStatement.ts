@@ -139,6 +139,16 @@ export function maskCardNumbers(text: string): string {
 }
 
 const BILL_PAYMENT_TEXT = /\b(PAYMENT\b.*\bTHANK YOU|THANK YOU\b.*\bPAYMENT|PAYMENT RECEIVED|BILL PAYMENT|GIRO PAYMENT|FAST PAYMENT)\b/i;
+/**
+ * Bank account withdrawals that are not spending. Paying a card bill from
+ * the bank would count the card's rows twice; moving money to an own
+ * account is not spending at all. A plain GIRO bill (utilities) stays a
+ * purchase. The seeded per-account rules cover the same texts.
+ */
+const BANK_OWN_TRANSFER_TEXT = /\b(TO|FROM)?\s*OWN\s+(ACCOUNT|ACCT|A\/C)\b/i;
+const BANK_CARD_BILL_TEXT = /\b(BILL PAYMENT|CARD PAYMENT|CREDIT CARD)\b/i;
+const BANK_CARD_ISSUER_TEXT =
+  /\b(CITI(BANK)?|UOB|DBS|POSB|OCBC|HSBC|AMEX|AMERICAN EXPRESS|STANDARD CHARTERED|SCB|MAYBANK|TRUST)\b.*\b(CARD|CARDS|VISA|MASTERCARD|CC)\b/i;
 const FEE_TEXT = /\b(FEE|CHARGE|SURCHARGE)\b/i;
 const INTEREST_TEXT = /\bINTEREST\b/i;
 const CASHBACK_TEXT = /\b(CASHBACK|CASH BACK|REBATE)\b/i;
@@ -153,7 +163,8 @@ export function inferType(description: string, amountCents: number, kind: Source
     // Money into the account (salary, interest, a friend paying back) is
     // income: excluded, and out of the version 1 charts.
     if (amountCents < 0) return "income";
-    if (/\bBILL PAYMENT\b/i.test(description)) return "bill_payment";
+    if (BANK_OWN_TRANSFER_TEXT.test(description)) return "own_transfer";
+    if (BANK_CARD_BILL_TEXT.test(description) || BANK_CARD_ISSUER_TEXT.test(description)) return "bill_payment";
   }
   if (amountCents < 0) {
     if (kind === "credit_card" && BILL_PAYMENT_TEXT.test(description)) return "bill_payment";
