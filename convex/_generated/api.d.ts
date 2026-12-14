@@ -18,6 +18,7 @@ import type * as lib_spending_dates from "../lib/spending/dates.js";
 import type * as lib_spending_dedupe from "../lib/spending/dedupe.js";
 import type * as lib_spending_merchant from "../lib/spending/merchant.js";
 import type * as lib_spending_money from "../lib/spending/money.js";
+import type * as lib_spending_review from "../lib/spending/review.js";
 import type * as lib_spending_rules from "../lib/spending/rules.js";
 import type * as lib_spending_sheetCsv from "../lib/spending/sheetCsv.js";
 import type * as lib_spending_spend from "../lib/spending/spend.js";
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   "lib/spending/dedupe": typeof lib_spending_dedupe;
   "lib/spending/merchant": typeof lib_spending_merchant;
   "lib/spending/money": typeof lib_spending_money;
+  "lib/spending/review": typeof lib_spending_review;
   "lib/spending/rules": typeof lib_spending_rules;
   "lib/spending/sheetCsv": typeof lib_spending_sheetCsv;
   "lib/spending/spend": typeof lib_spending_spend;

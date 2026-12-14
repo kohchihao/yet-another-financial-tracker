@@ -1,12 +1,10 @@
-import { ListOrdered } from "lucide-react";
-import { EmptyPage } from "@/components/spending/EmptyPage";
+import { TransactionsPage } from "@/components/spending/transactions/TransactionsPage";
+import { parseFilters } from "@/lib/spending/filters";
 
-export default function SpendingTransactionsPage() {
-  return (
-    <EmptyPage
-      icon={ListOrdered}
-      title="Transactions"
-      description="All card and bank transactions, with filters and categories, will show here."
-    />
-  );
+export default async function SpendingTransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  return <TransactionsPage filters={parseFilters(await searchParams)} />;
 }
