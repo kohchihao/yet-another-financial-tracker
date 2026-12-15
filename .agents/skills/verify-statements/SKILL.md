@@ -1,0 +1,57 @@
+---
+name: verify-statements
+description: "Sign in to the real app as a fake local user and prove signed-in pages and MCP work: Playwright shots of /dashboard at 1280 and 390, the mobile sheet, the MCP SDK client, and the flag-off refusal. Use when signed-in pages, the sidebar, /api/mcp, or the test sign-in change."
+---
+
+# Verify signed-in pages with a test-only sign-in
+
+Pages behind `/dashboard` need a session, and the only real sign-in is GitHub. For local verification this skill uses a test-only username + password sign-in (`api.auth.signInWithUsernamePassword`, from `@convex-dev/auth/methods/username-password`). Convex refuses it unless the deployment env var `TEST_SIGNIN_ENABLED` is exactly `"1"`, and even then `internal.users.onTestSignIn` admits only the username `verify-statements`. There is no sign-up function and no UI for it; cloud deployments never have the flag, so it does nothing in prod.
+
+This skill reuses `verify-cspx`: its `lib.sh`, `launch.sh`, `doctor.sh` and `cleanup.sh` run unchanged, with `VERIFY_CSPX_EVIDENCE=/tmp/verify-statements`. Read `../verify-cspx/SKILL.md` for ports, ready lines and the anonymous-deployment rules.
+
+Order: Launch, Drive, Cleanup. All evidence, including every screenshot, goes to `/tmp/verify-statements/` (override with `VERIFY_STATEMENTS_EVIDENCE`). Never write screenshots into the repo.
+
+## Launch
+
+```bash
+.agents/skills/verify-statements/scripts/launch.sh
+```
+
+1. Refuses if `.env.local` names a deployment that isn't `anonymous:<name>`, or if `CONVEX_DEPLOY_KEY` is set.
+2. Runs verify-cspx's `launch.sh` (local anonymous Convex on 127.0.0.1:3210, then `next dev` on :3000).
+3. Checks the deployment is anonymous again, then `npx convex env set TEST_SIGNIN_ENABLED 1` and `npx convex run users:seedTestUser` (creates the `verify-statements` user and its password).
+
+This is the only script that sets `TEST_SIGNIN_ENABLED`. Don't pipe its output into another command: `next dev` keeps the pipe open.
+
+## Drive
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh
+```
+
+Installs `playwright` and `@modelcontextprotocol/client@2.4.0` under `/tmp/verify-statements-node` (not the repo), runs verify-cspx's doctor, then:
+
+1. `drive-ui.cjs signed-in`: Google Chrome (`channel: "chrome"`) signs in by POSTing the sign-in mutation to the app's own `/auth/signin` proxy, so the session lands in the httpOnly cookie as it does for GitHub. It fails unless `/dashboard` stays on `/dashboard` with the `CSPX Tracker` header and the `Transactions` heading, at both widths.
+2. `mcp-client.cjs`: signs in directly against Convex, creates an API key for the fake user, connects the official MCP SDK client to `/api/mcp`, expects exactly the four CSPX tools, and calls `list_transactions`.
+3. Removes `TEST_SIGNIN_ENABLED`, then `drive-ui.cjs refused`: the same sign-in must return the `ConvexError` "Unauthorized: this application is private." and `/dashboard` must land on `/sign-in`.
+
+Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
+
+| File in `/tmp/verify-statements/` | What |
+| --- | --- |
+| `01-sign-in-1280.png` | `/sign-in` before signing in. |
+| `02-dashboard-1280.png` | Signed-in `/dashboard`, desktop sidebar expanded. |
+| `03-dashboard-390.png` | Signed-in `/dashboard` at 390 px. |
+| `04-mobile-sheet-390.png` | The mobile sidebar sheet open. |
+| `05-dashboard-sidebar-collapsed-1280.png` | Desktop sidebar collapsed with the trigger. |
+| `06-flag-off-refused-1280.png`, `06-flag-off-refusal.json` | Flag off: the refused attempt and where `/dashboard` landed. |
+| `mcp.json` | Server info, tool names, `list_transactions` result, key prefix only. |
+| `convex-dev.log`, `next-dev.log`, `*.pid`, `doctor.txt`, `cleanup.txt` | From the verify-cspx scripts. |
+
+## Cleanup
+
+```bash
+.agents/skills/verify-statements/scripts/cleanup.sh
+```
+
+Removes `TEST_SIGNIN_ENABLED` from the local deployment while it is still running, then runs verify-cspx's `cleanup.sh`, which stops only the recorded PIDs. Evidence stays.

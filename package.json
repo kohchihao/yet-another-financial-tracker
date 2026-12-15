@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "check:images": "bash scripts/check-image-size.sh",
     "deploy:convex": "convex deploy"
   },
   "dependencies": {

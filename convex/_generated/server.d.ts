@@ -33,6 +33,7 @@ type Env = {
   readonly ALLOWED_GITHUB_LOGIN: string;
   readonly AUTH_GITHUB_CLIENT_ID: string;
   readonly AUTH_GITHUB_CLIENT_SECRET: string;
+  readonly TEST_SIGNIN_ENABLED: string | undefined;
 };
 
 /**

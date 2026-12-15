@@ -40,6 +40,8 @@ npm run deploy:convex  # Push convex/ to production
 
 GitHub OAuth via `@convex-dev/auth` v2. `convex/auth.ts` wires `setupGithub`; the auth and GitHub components are mounted in `convex/convex.config.ts`. Access is restricted to one account: `onSignIn` in `convex/users.ts` accepts only a verified GitHub email equal to `ALLOWED_GITHUB_LOGIN`. Sessions last 5 days. Unauthenticated users are redirected to `/sign-in`.
 
+A test-only username/password sign-in (`signInWithUsernamePassword`, no sign-up) exists for local verification. Convex refuses it unless the deployment env var `TEST_SIGNIN_ENABLED` is `"1"`, which only `.agents/skills/verify-statements/scripts/launch.sh` sets, on a local anonymous deployment; it then admits only the seeded `verify-statements` user. Never set it on a cloud deployment.
+
 ### MCP server
 
 `app/api/mcp/route.ts` exposes an MCP endpoint (Streamable HTTP, via `mcp-handler`) so AI tools can work with transactions. Tools are defined in `lib/mcp/server.ts`:
