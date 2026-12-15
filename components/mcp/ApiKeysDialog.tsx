@@ -112,9 +112,9 @@ export function ApiKeysDialog() {
         <DialogHeader>
           <DialogTitle>AI access (MCP)</DialogTitle>
           <DialogDescription>
-            Let AI tools add purchases and read your transactions. Connect them
-            to the endpoint below with an API key as a bearer token. Read-only
-            keys can&apos;t add purchases.
+            Let AI tools add purchases, import statements and read your data.
+            Connect them to the endpoint below with an API key as a bearer
+            token. Read-only keys can&apos;t add purchases or import statements.
           </DialogDescription>
         </DialogHeader>
 
@@ -145,8 +145,9 @@ export function ApiKeysDialog() {
               </p>
             </div>
           ) : (
-            <form onSubmit={handleCreate} className="flex items-center gap-2">
+            <form onSubmit={handleCreate} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <Input
+                className="basis-full sm:basis-auto"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Key name, e.g. Claude Code"
@@ -176,7 +177,7 @@ export function ApiKeysDialog() {
             ) : keys.length === 0 ? (
               <p className="text-xs text-muted-foreground">No keys yet.</p>
             ) : (
-              <ul className="divide-y rounded-md border">
+              <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
                 {keys.map((key) => (
                   <li key={key._id} className="flex items-center gap-3 px-3 py-2">
                     <div className="min-w-0 flex-1">

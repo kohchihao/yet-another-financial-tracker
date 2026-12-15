@@ -220,3 +220,82 @@ test("API keys without a scope read as write", async () => {
   });
   expect(keys.map((key) => apiKeyScope(key!))).toEqual(["write", "read"]);
 });
+
+test("listCards sorts by sortOrder; listCategories returns the fixed list and rules", async () => {
+  const { t, userId } = await setup();
+  await t.run(async (ctx) => {
+    await ctx.db.insert("cards", { userId, issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards", sortOrder: -1 });
+    await ctx.db.insert("merchantRules", { userId, merchantKey: "GRAB RIDES SINGAPORE", category: "Transport" });
+  });
+  expect(await t.query(internal.statements.listCards, { userId })).toEqual({
+    cards: [
+      { issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards" },
+      { issuer: "UOB", product: "PPV", last4: "4821", label: "UOB PPV" },
+    ],
+  });
+  const categories = await t.query(internal.statements.listCategories, { userId });
+  expect(categories.categories).toHaveLength(11);
+  expect(categories.merchantRules).toEqual([{ merchantKey: "GRAB RIDES SINGAPORE", category: "Transport" }]);
+});
+
+test("listStatements marks each card-month imported or missing", async () => {
+  const { t, userId, importOk } = await setup();
+  const statementId = await importOk();
+  expect(await t.query(internal.statements.listStatements, { userId, from: "2026-11", to: "2026-12" })).toMatchObject({
+    cards: [
+      {
+        last4: "4821",
+        months: [
+          { month: "2026-11", status: "missing" },
+          { month: "2026-12", status: "imported", statementId, rowCount: 5, printedTotalCents: 164235 },
+        ],
+      },
+    ],
+  });
+});
+
+test("getSpending and listSpendRows honour flags, dismissals and exclusions", async () => {
+  const { t, userId, importOk, rowsOf } = await setup();
+  const statementId = await importOk();
+  // The three purchases are all new merchants (no earlier rows).
+  expect(await t.query(internal.statements.getSpending, { userId, month: "2026-12" })).toMatchObject({
+    outgoingCents: 316225,
+    previousMonthCents: 0,
+    byCategory: { Shopping: 314985, Transport: 1240 },
+    byCard: [{ last4: "4821", outgoingCents: 316225 }],
+    feesCents: 0,
+    flaggedCount: 3,
+  });
+
+  const rows = await rowsOf(statementId);
+  const grab = rows.find((r) => r.merchantKey === "GRAB RIDES SINGAPORE")!;
+  const kaizen = rows.find((r) => r.merchantKey === "KAIZEN STUDIOS PTE LTD")!;
+  await t.run(async (ctx) => {
+    await ctx.db.patch(grab._id, { dismissedFlags: ["new_merchant"] });
+    await ctx.db.patch(kaizen._id, { excluded: true });
+  });
+  expect(await t.query(internal.statements.getSpending, { userId, month: "2026-12" })).toMatchObject({
+    outgoingCents: 301425,
+    flaggedCount: 1,
+  });
+
+  const list = (args: Record<string, unknown>) =>
+    t.query(internal.statements.listSpendRows, { userId, month: "2026-12", ...args });
+  const all = await list({});
+  expect(all).toMatchObject({ ok: true, total: 5, nextCursor: null });
+  if (!all.ok) return;
+  expect(all.rows.map((r) => r.txnDate)).toEqual(["2026-12-12", "2026-12-08", "2026-12-07", "2026-12-04", "2026-12-03"]);
+  expect(all.rows.find((r) => r.id === grab._id)?.flags).toEqual([]);
+  expect(all.rows.find((r) => r.id === kaizen._id)).toMatchObject({ excluded: true, flags: ["new_merchant"] });
+
+  const merchants = async (args: Record<string, unknown>) => {
+    const page = await list(args);
+    return page.ok ? page.rows.map((r) => r.merchantKey) : page;
+  };
+  expect(await merchants({ flaggedOnly: true })).toEqual(["SHOPEE SINGAPORE MP"]);
+  expect(await merchants({ search: "grab" })).toEqual(["GRAB RIDES SINGAPORE"]);
+  expect(await merchants({ category: "Shopping" })).toEqual(["UNIQLO ION", "KAIZEN STUDIOS PTE LTD", "SHOPEE SINGAPORE MP"]);
+  expect(await list({ cursor: "3" })).toMatchObject({ total: 5, nextCursor: null, rows: [{}, {}] });
+  expect(await list({ card: { issuer: "UOB", last4: "9999" } })).toMatchObject({ ok: false, error: "unknown_card" });
+  expect(await list({ month: "2026-11" })).toMatchObject({ total: 0, rows: [] });
+});

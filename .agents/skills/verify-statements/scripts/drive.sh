@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Signed-in shots, the MCP SDK client, then the flag-off refusal (which turns
 # the flag off; run cleanup.sh and launch.sh again to drive a second time).
-# `drive.sh snapshot <outDir> [read|write]` only runs mcp-snapshot.cjs.
+# Single steps (flag must be on):
+#   drive.sh snapshot <outDir> [read|write]   mcp-snapshot.cjs
+#   drive.sh statements <outDir>              mcp-statements.cjs
+#   drive.sh keys <outDir>                    drive-ui.cjs keys (API key dialog shots)
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -15,10 +18,11 @@ if [ ! -d "$NODE_PREFIX/node_modules/@modelcontextprotocol/client" ] \
 fi
 export NODE_PATH="$NODE_PREFIX/node_modules"
 
-if [ "${1:-}" = "snapshot" ]; then
-  shift
-  exec node "$SCRIPTS/mcp-snapshot.cjs" "$@"
-fi
+case "${1:-}" in
+  snapshot) shift; exec node "$SCRIPTS/mcp-snapshot.cjs" "$@" ;;
+  statements) shift; exec node "$SCRIPTS/mcp-statements.cjs" "$@" ;;
+  keys) shift; exec node "$SCRIPTS/drive-ui.cjs" keys "$@" ;;
+esac
 
 bash "$CSPX_SCRIPTS/doctor.sh" >/dev/null
 echo "PASS doctor"

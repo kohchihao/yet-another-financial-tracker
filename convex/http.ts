@@ -1,6 +1,7 @@
 import { McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { httpRouter } from "convex/server";
 import { registerTrackerTools } from "../lib/mcp/server";
+import { registerStatementTools } from "../lib/mcp/statements";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { API_KEY_PREFIX, hashApiKey } from "./lib/apiKeys";
@@ -34,14 +35,26 @@ const mcp = httpAction(async (ctx, request) => {
   if (!key) return unauthorized();
 
   const { userId } = key;
+  const canWrite = key.scope === "write";
   const server = new McpServer({ name: "cspx-tracker", version: "0.1.0" });
   registerTrackerTools(server, {
-    canWrite: key.scope === "write",
+    canWrite,
     addPurchase: (args) => ctx.runMutation(internal.mcp.addPurchase, { userId, ...args }),
     listTransactions: (sinceDate) =>
       ctx.runQuery(internal.mcp.listTransactions, { userId, sinceDate }),
     getPortfolioSummary: () => ctx.runQuery(internal.mcp.getPortfolioSummary, { userId }),
     fetchCspxPrice: () => ctx.runAction(internal.prices.cspxPrice, {}),
+  });
+  const s = internal.statements;
+  registerStatementTools(server, {
+    canWrite,
+    listCards: () => ctx.runQuery(s.listCards, { userId }),
+    listCategories: () => ctx.runQuery(s.listCategories, { userId }),
+    importStatement: (args) => ctx.runMutation(s.importStatement, { userId, ...args }),
+    replaceStatement: (args) => ctx.runMutation(s.replaceStatement, { userId, ...args }),
+    listStatements: (args) => ctx.runQuery(s.listStatements, { userId, ...args }),
+    getSpending: (args) => ctx.runQuery(s.getSpending, { userId, ...args }),
+    listSpendRows: (args) => ctx.runQuery(s.listSpendRows, { userId, ...args }),
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   await server.connect(transport);

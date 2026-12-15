@@ -45,6 +45,17 @@ Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
 
 Runs only `mcp-snapshot.cjs` (flag must be on). Without a scope it seeds two fixed trades if the fake user has none, then writes `tools.json`, `list_transactions.json` and `get_portfolio_summary.json` (valued at a fixed `priceUSD`, so only `price.asOf` changes between runs). With a scope it creates a key of that scope and writes `add_purchase-<scope>.json`. Local data persists across Cleanup/Launch, so a before and an after run are comparable.
 
+### Statement tools and the key dialog
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh statements /tmp/verify-statements/<name>
+.agents/skills/verify-statements/scripts/drive.sh keys /tmp/verify-statements/<name>
+```
+
+`statements` runs `mcp-statements.cjs`: seeds the card UOB ··4821 for the fake user with `npx convex import` if missing, then imports a statement for the latest card-month not yet imported (dry run, import, re-import, unknown card), replaces it with corrected rows, and checks read keys are refused by the write tools. One JSON file per step and a PASS/FAIL line per check. Each run uses a new month, so it is repeatable until the last 12 months are all imported.
+
+`keys` runs `drive-ui.cjs keys`: signs in, opens AI access, and shoots the scope picker at 1280 and 390 and the Read only badge after creating a read-only key (`keys-dialog-*.png`).
+
 | File in `/tmp/verify-statements/` | What |
 | --- | --- |
 | `01-sign-in-1280.png` | `/sign-in` before signing in. |

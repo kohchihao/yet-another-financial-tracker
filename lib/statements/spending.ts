@@ -24,7 +24,7 @@ export type SpendingSummary = {
 
 const OUTGOING = new Set<RowKind>(OUTGOING_KINDS);
 
-function addMonths(month: string, delta: number): string {
+export function addMonths(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);
   const index = y * 12 + (m - 1) + delta;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;

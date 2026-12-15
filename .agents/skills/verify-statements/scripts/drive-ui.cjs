@@ -4,6 +4,7 @@
  *
  *   node drive-ui.cjs signed-in   shots 01-05, fails unless /dashboard renders signed in
  *   node drive-ui.cjs refused     flag off: test sign-in refused, shot 06 + JSON log
+ *   node drive-ui.cjs keys [dir]  AI access dialog: scope picker at 1280 and 390, Read only badge
  *
  * Signs in through the app's own /auth/signin proxy, the same call the
  * browser makes for GitHub, so the session lands in the httpOnly cookie.
@@ -12,7 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 
-const evidence = process.env.VERIFY_STATEMENTS_EVIDENCE || "/tmp/verify-statements";
+const evidence = process.argv[3] || process.env.VERIFY_STATEMENTS_EVIDENCE || "/tmp/verify-statements";
 const origin = process.env.VERIFY_CSPX_ORIGIN || "http://localhost:3000";
 const username = process.env.TEST_USERNAME;
 const password = process.env.TEST_PASSWORD;
@@ -108,6 +109,45 @@ async function signedIn(browser) {
   await shot(phone, "04-mobile-sheet-390.png", false);
 }
 
+async function openKeysDialog(page) {
+  await page.getByRole("button", { name: "AI access" }).click();
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await dialog.getByLabel("Key access").waitFor();
+  return dialog;
+}
+
+async function keys(browser) {
+  const desktop = await browser.newContext({ viewport: DESKTOP });
+  const page = await desktop.newPage();
+  await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
+  check("test-sign-in", (await testSignIn(page)).body.value?.status === "complete");
+  await assertSignedInDashboard(page);
+
+  let dialog = await openKeysDialog(page);
+  const picker = dialog.getByLabel("Key access");
+  check("scope picker defaults to write", (await picker.inputValue()) === "write");
+  await shot(page, "keys-dialog-1280.png", false);
+  await picker.selectOption("read");
+  await dialog.getByLabel("Key name").fill("Read-only agent");
+  await shot(page, "keys-dialog-read-only-selected-1280.png", false);
+  await dialog.getByRole("button", { name: "Create key" }).click();
+  await dialog.getByText("Copy your new key now").waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+
+  dialog = await openKeysDialog(page);
+  const badge = dialog.locator("li", { hasText: "Read-only agent" }).locator('[data-slot="badge"]', { hasText: "Read only" });
+  await badge.first().waitFor();
+  check("Read only badge on the new key", (await badge.count()) > 0);
+  await shot(page, "keys-dialog-badge-1280.png", false);
+
+  const mobile = await browser.newContext({ viewport: MOBILE, isMobile: true, hasTouch: true, storageState: await desktop.storageState() });
+  const phone = await mobile.newPage();
+  await assertSignedInDashboard(phone);
+  await openKeysDialog(phone);
+  await shot(phone, "keys-dialog-390.png", false);
+}
+
 async function refused(browser) {
   const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
   await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
@@ -136,7 +176,8 @@ async function refused(browser) {
   try {
     if (mode === "signed-in") await signedIn(browser);
     else if (mode === "refused") await refused(browser);
-    else throw new Error("usage: drive-ui.cjs signed-in|refused");
+    else if (mode === "keys") await keys(browser);
+    else throw new Error("usage: drive-ui.cjs signed-in|refused|keys [outDir]");
   } finally {
     await browser.close();
   }

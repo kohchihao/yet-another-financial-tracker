@@ -43,15 +43,22 @@ function summarise(transactions: Transaction[]) {
 /** Ratio (0.1234) → percentage rounded to 2dp (12.34). */
 const pct = (ratio: number) => round(ratio * 100, 2);
 
-function jsonResult(data: Record<string, unknown>) {
+export function jsonResult(data: Record<string, unknown>) {
   return {
     content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
     structuredContent: data,
   };
 }
 
+/** Refusal for write tools called with a read-only key. */
+export function readOnlyResult(action: string) {
+  return errorResult(
+    new ConvexError(`This API key is read-only. Create a write key under AI access to ${action}.`)
+  );
+}
+
 /** Converts Convex errors into an MCP tool error the model can read and act on. */
-function errorResult(error: unknown) {
+export function errorResult(error: unknown) {
   const message =
     error instanceof ConvexError
       ? String(error.data)
@@ -104,13 +111,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       },
     },
     async (args) => {
-      if (!backend.canWrite) {
-        return errorResult(
-          new ConvexError(
-            "This API key is read-only. Create a write key under AI access to record purchases."
-          )
-        );
-      }
+      if (!backend.canWrite) return readOnlyResult("record purchases");
       try {
         const transaction = await backend.addPurchase(args);
         return jsonResult({ transaction });

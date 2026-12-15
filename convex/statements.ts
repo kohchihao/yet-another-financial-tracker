@@ -1,16 +1,29 @@
 import { zodToConvex } from "convex-helpers/server/zod4";
 import { v } from "convex/values";
-import { statementSchema, type StatementInput } from "../lib/statements/schema";
+import { deriveFlags, type FlagRow } from "../lib/statements/flags";
+import {
+  CATEGORIES,
+  statementRowSchema,
+  statementSchema,
+  type Flag,
+  type StatementInput,
+} from "../lib/statements/schema";
+import { addMonths, spendingSummary } from "../lib/statements/spending";
 import { validateStatement, type ParsedRow } from "../lib/statements/validate";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 
-// Import and replace for MCP (wired up in a later task). Every check runs
-// before the first write, so a failure returns { ok: false, error } and
-// writes nothing. Rows keep the category the agent sent; the agent applies
-// merchant rules itself.
+// Statement import, replace and reads for the MCP tools (lib/mcp/server.ts).
+// Every write check runs before the first write, so a failure returns
+// { ok: false, error } and writes nothing. Rows keep the category the agent
+// sent; the agent applies merchant rules itself (list_categories returns them).
 
 const vPayload = zodToConvex(statementSchema);
+const vCard = zodToConvex(statementSchema.shape.card);
+const vMonth = v.string(); // YYYY-MM
+const ROWS_PAGE_SIZE = 50;
+
+const publicCard = ({ issuer, product, last4, label }: Doc<"cards">) => ({ issuer, product, last4, label });
 
 // Shape refinements (date formats, regexes) that the Convex validator can't
 // express, then the statement checks.
@@ -26,22 +39,26 @@ function check(payload: StatementInput) {
   return validateStatement(parsed.data);
 }
 
-async function findCard(ctx: MutationCtx, userId: Id<"users">, payload: StatementInput) {
-  const card = await ctx.db
-    .query("cards")
-    .withIndex("by_userId_and_issuer_and_last4", (q) =>
-      q.eq("userId", userId).eq("issuer", payload.card.issuer).eq("last4", payload.card.last4),
-    )
-    .unique();
-  if (card) return card;
+async function userCards(ctx: QueryCtx, userId: Id<"users">) {
   const cards = await ctx.db
     .query("cards")
     .withIndex("by_userId_and_issuer_and_last4", (q) => q.eq("userId", userId))
     .collect();
+  return cards.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+async function findCard(ctx: QueryCtx, userId: Id<"users">, card: StatementInput["card"]) {
+  const found = await ctx.db
+    .query("cards")
+    .withIndex("by_userId_and_issuer_and_last4", (q) =>
+      q.eq("userId", userId).eq("issuer", card.issuer).eq("last4", card.last4),
+    )
+    .unique();
+  if (found) return found;
   return {
     ok: false,
     error: "unknown_card",
-    knownCards: cards.map(({ issuer, product, last4, label }) => ({ issuer, product, last4, label })),
+    knownCards: (await userCards(ctx, userId)).map(publicCard),
   } as const;
 }
 
@@ -89,7 +106,7 @@ export const importStatement = internalMutation({
       .first();
     if (seen) return { ok: true, status: "already_imported", statementId: seen._id } as const;
 
-    const card = await findCard(ctx, userId, payload);
+    const card = await findCard(ctx, userId, payload.card);
     if ("error" in card) return card;
     const existing = await findStatement(ctx, userId, card._id, payload.statementMonth);
     if (existing) {
@@ -127,12 +144,13 @@ export const importStatement = internalMutation({
 export const replaceStatement = internalMutation({
   args: {
     userId: v.id("users"),
-    statementId: v.optional(v.id("statements")),
+    // A string, so an id that isn't this statement's (even malformed) is statement_not_found.
+    statementId: v.optional(v.string()),
     payload: vPayload,
     dryRun: v.optional(v.boolean()),
   },
   handler: async (ctx, { userId, statementId, payload, dryRun }) => {
-    const card = await findCard(ctx, userId, payload);
+    const card = await findCard(ctx, userId, payload.card);
     if ("error" in card) return card;
     const statement = await findStatement(ctx, userId, card._id, payload.statementMonth);
     if (!statement || (statementId !== undefined && statement._id !== statementId)) {
@@ -159,5 +177,160 @@ export const replaceStatement = internalMutation({
       replacedAt: Date.now(),
     });
     return { ok: true, status: "replaced", statementId: statement._id, ...counts } as const;
+  },
+});
+
+// Rows with their read-time flags (dismissed ones removed). Flags for a month
+// are derived against all earlier rows, so `rows` must start at the user's
+// first row: pass every row before `untilMonth` (exclusive), oldest first.
+async function rowsWithFlags(ctx: QueryCtx, userId: Id<"users">, untilMonth?: string) {
+  const rows = await ctx.db
+    .query("spendRows")
+    .withIndex("by_userId_and_txnDate", (q) =>
+      untilMonth ? q.eq("userId", userId).lt("txnDate", `${untilMonth}-01`) : q.eq("userId", userId),
+    )
+    .collect();
+  const byMonth = new Map<string, Doc<"spendRows">[]>();
+  for (const row of rows) {
+    const month = row.txnDate.slice(0, 7);
+    if (!byMonth.has(month)) byMonth.set(month, []);
+    byMonth.get(month)!.push(row);
+  }
+  const history: FlagRow[] = [];
+  const flagged: { row: Doc<"spendRows">; flags: Flag[] }[] = [];
+  for (const batch of byMonth.values()) {
+    const flags = deriveFlags(batch, history);
+    batch.forEach((row, i) =>
+      flagged.push({ row, flags: flags[i].filter((f) => !row.dismissedFlags.includes(f)) }),
+    );
+    history.push(...batch);
+  }
+  return flagged;
+}
+
+export const listCards = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => ({ cards: (await userCards(ctx, userId)).map(publicCard) }),
+});
+
+export const listCategories = internalQuery({
+  args: { userId: v.id("users") },
+  handler: async (ctx, { userId }) => {
+    const rules = await ctx.db
+      .query("merchantRules")
+      .withIndex("by_userId_and_merchantKey", (q) => q.eq("userId", userId))
+      .collect();
+    return {
+      categories: CATEGORIES,
+      merchantRules: rules.map(({ merchantKey, category }) => ({ merchantKey, category })),
+    };
+  },
+});
+
+// Which card-months from `from` to `to` (YYYY-MM, inclusive) are imported.
+export const listStatements = internalQuery({
+  args: { userId: v.id("users"), from: vMonth, to: vMonth },
+  handler: async (ctx, { userId, from, to }) => {
+    const months: string[] = [];
+    for (let m = from; m <= to && months.length < 120; m = addMonths(m, 1)) months.push(m);
+    const cards = await Promise.all(
+      (await userCards(ctx, userId)).map(async (card) => {
+        const statements = await ctx.db
+          .query("statements")
+          .withIndex("by_userId_and_cardId_and_statementMonth", (q) =>
+            q.eq("userId", userId).eq("cardId", card._id).gte("statementMonth", from).lte("statementMonth", to),
+          )
+          .collect();
+        const byMonth = new Map(statements.map((s) => [s.statementMonth, s]));
+        return {
+          ...publicCard(card),
+          months: months.map((month) => {
+            const s = byMonth.get(month);
+            return s
+              ? {
+                  month,
+                  status: "imported" as const,
+                  statementId: s._id,
+                  rowCount: s.rowCount,
+                  printedTotalCents: s.printedTotalCents,
+                  importedAt: s.importedAt,
+                  replacedAt: s.replacedAt,
+                }
+              : { month, status: "missing" as const };
+          }),
+        };
+      }),
+    );
+    return { from, to, cards };
+  },
+});
+
+export const getSpending = internalQuery({
+  args: { userId: v.id("users"), month: vMonth },
+  handler: async (ctx, { userId, month }) => {
+    const flagged = await rowsWithFlags(ctx, userId, addMonths(month, 1));
+    const { byCard, ...summary } = spendingSummary(flagged.map(({ row }) => row), month);
+    const cards = new Map((await userCards(ctx, userId)).map((card) => [card._id as string, card]));
+    return {
+      ...summary,
+      byCard: Object.entries(byCard).map(([cardId, cents]) => ({
+        ...publicCard(cards.get(cardId)!),
+        outgoingCents: cents,
+      })),
+      flaggedCount: flagged.filter(
+        ({ row, flags }) => row.txnDate.startsWith(month) && !row.excluded && flags.length > 0,
+      ).length,
+    };
+  },
+});
+
+// A page of rows, newest first. `cursor` is the offset from the last page.
+export const listSpendRows = internalQuery({
+  args: {
+    userId: v.id("users"),
+    month: v.optional(vMonth),
+    card: v.optional(vCard),
+    category: v.optional(zodToConvex(statementRowSchema.shape.category)),
+    flaggedOnly: v.optional(v.boolean()),
+    search: v.optional(v.string()),
+    cursor: v.optional(v.string()),
+  },
+  handler: async (ctx, { userId, month, card, category, flaggedOnly, search, cursor }) => {
+    const cardDoc = card ? await findCard(ctx, userId, card) : null;
+    if (cardDoc && "error" in cardDoc) return cardDoc;
+    const cards = new Map((await userCards(ctx, userId)).map((c) => [c._id as string, c]));
+    const needle = search?.trim().toUpperCase();
+    const matches = (await rowsWithFlags(ctx, userId, month && addMonths(month, 1)))
+      .filter(
+        ({ row, flags }) =>
+          (!month || row.txnDate.startsWith(month)) &&
+          (!cardDoc || row.cardId === cardDoc._id) &&
+          (!category || row.category === category) &&
+          (!flaggedOnly || (flags.length > 0 && !row.excluded)) &&
+          (!needle || row.description.toUpperCase().includes(needle)),
+      )
+      .reverse();
+    const offset = Number(cursor ?? 0);
+    const page = matches.slice(offset, offset + ROWS_PAGE_SIZE);
+    return {
+      ok: true,
+      total: matches.length,
+      rows: page.map(({ row, flags }) => ({
+        id: row._id,
+        statementId: row.statementId,
+        card: publicCard(cards.get(row.cardId)!),
+        txnDate: row.txnDate,
+        postDate: row.postDate,
+        description: row.description,
+        merchantKey: row.merchantKey,
+        amountCents: row.amountCents,
+        kind: row.kind,
+        category: row.category,
+        foreign: row.foreign,
+        excluded: row.excluded,
+        flags,
+      })),
+      nextCursor: offset + ROWS_PAGE_SIZE < matches.length ? String(offset + ROWS_PAGE_SIZE) : null,
+    } as const;
   },
 });
