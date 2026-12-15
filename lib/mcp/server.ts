@@ -1,21 +1,24 @@
-import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
-import type { FunctionReturnType } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import YahooFinance from "yahoo-finance2";
-import { api } from "@/convex/_generated/api";
-import { deriveMetrics } from "@/lib/calculations";
+import type { internal } from "../../convex/_generated/api";
+import { deriveMetrics, type PortfolioSummary } from "../calculations";
 import { monthsAgo, todayInAppTimeZone } from "./dates";
 
-type Transaction = FunctionReturnType<typeof api.mcp.listTransactions>[number];
+type Transaction = FunctionReturnType<typeof internal.mcp.listTransactions>[number];
 
-const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
-
-function getConvex(): ConvexHttpClient {
-  if (!convexUrl) throw new Error("NEXT_PUBLIC_CONVEX_URL is not set");
-  return new ConvexHttpClient(convexUrl);
-}
+/** What the tools need, bound to the key's user by the HTTP action (convex/http.ts). */
+export type TrackerBackend = {
+  canWrite: boolean;
+  addPurchase(
+    args: Omit<FunctionArgs<typeof internal.mcp.addPurchase>, "userId">
+  ): Promise<Transaction>;
+  listTransactions(sinceDate?: string): Promise<Transaction[]>;
+  getPortfolioSummary(): Promise<PortfolioSummary>;
+  /** Live CSPX.L price in USD. */
+  fetchCspxPrice(): Promise<number>;
+};
 
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
 
@@ -35,18 +38,6 @@ function summarise(transactions: Transaction[]) {
     totalSellProceedsUSD: round(sum(sells, (t) => t.investedCapitalUSD), 2),
     totalFeesUSD: round(sum(transactions, (t) => t.transactionCostUSD), 2),
   };
-}
-
-/**
- * Live CSPX.L price, fetched here rather than via the `fetchCspxPrice` Convex
- * action because that action requires a Convex Auth session.
- */
-async function fetchCspxPrice(): Promise<number> {
-  const quote = await new YahooFinance().quote("CSPX.L");
-  if (!quote.regularMarketPrice) {
-    throw new Error("Yahoo Finance returned no price for CSPX.L");
-  }
-  return quote.regularMarketPrice;
 }
 
 /** Ratio (0.1234) → percentage rounded to 2dp (12.34). */
@@ -72,18 +63,12 @@ function errorResult(error: unknown) {
   };
 }
 
-function requireApiKey(token: string | undefined): string {
-  // withMcpAuth({ required: true }) guarantees this, but keep tools safe on their own.
-  if (!token) throw new ConvexError("Missing API key");
-  return token;
-}
-
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .describe("Trade date in YYYY-MM-DD (Singapore time).");
 
-export function registerTrackerTools(server: McpServer): void {
+export function registerTrackerTools(server: McpServer, backend: TrackerBackend): void {
   server.registerTool(
     "add_purchase",
     {
@@ -118,12 +103,16 @@ export function registerTrackerTools(server: McpServer): void {
         openWorldHint: false,
       },
     },
-    async (args, ctx) => {
+    async (args) => {
+      if (!backend.canWrite) {
+        return errorResult(
+          new ConvexError(
+            "This API key is read-only. Create a write key under AI access to record purchases."
+          )
+        );
+      }
       try {
-        const transaction = await getConvex().mutation(api.mcp.addPurchase, {
-          apiKey: requireApiKey(ctx.http?.authInfo?.token),
-          ...args,
-        });
+        const transaction = await backend.addPurchase(args);
         return jsonResult({ transaction });
       } catch (error) {
         return errorResult(error);
@@ -140,11 +129,9 @@ export function registerTrackerTools(server: McpServer): void {
         "with a summary of totals.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (ctx) => {
+    async () => {
       try {
-        const transactions = await getConvex().query(api.mcp.listTransactions, {
-          apiKey: requireApiKey(ctx.http?.authInfo?.token),
-        });
+        const transactions = await backend.listTransactions();
         return jsonResult({ summary: summarise(transactions), transactions });
       } catch (error) {
         return errorResult(error);
@@ -173,11 +160,9 @@ export function registerTrackerTools(server: McpServer): void {
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ priceUSD }, ctx) => {
+    async ({ priceUSD }) => {
       try {
-        const summary = await getConvex().query(api.mcp.getPortfolioSummary, {
-          apiKey: requireApiKey(ctx.http?.authInfo?.token),
-        });
+        const summary = await backend.getPortfolioSummary();
         const holdings = {
           units: round(summary.totalUnits, 4),
           investedCapitalUSD: round(summary.totalInvestedCapital, 2),
@@ -190,7 +175,7 @@ export function registerTrackerTools(server: McpServer): void {
           price = { priceUSD, source: "provided" };
         } else {
           try {
-            price = { priceUSD: await fetchCspxPrice(), source: "live" };
+            price = { priceUSD: await backend.fetchCspxPrice(), source: "live" };
           } catch (error) {
             console.error("[mcp] price fetch failed", error);
             return jsonResult({
@@ -247,14 +232,11 @@ export function registerTrackerTools(server: McpServer): void {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ months = 6 }, ctx) => {
+    async ({ months = 6 }) => {
       try {
         const today = todayInAppTimeZone();
         const since = monthsAgo(today, months);
-        const transactions = await getConvex().query(api.mcp.listTransactions, {
-          apiKey: requireApiKey(ctx.http?.authInfo?.token),
-          sinceDate: since,
-        });
+        const transactions = await backend.listTransactions(since);
         return jsonResult({
           range: { from: since, to: today, months },
           summary: summarise(transactions),

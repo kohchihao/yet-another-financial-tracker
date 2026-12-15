@@ -59,6 +59,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 export function ApiKeysDialog() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [scope, setScope] = useState<"read" | "write">("write");
   const [creating, setCreating] = useState(false);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function ApiKeysDialog() {
     setCreating(true);
     setError(null);
     try {
-      const result = await createApiKey({ name: name.trim() });
+      const result = await createApiKey({ name: name.trim(), scope });
       setNewKey(result.key);
       setName("");
     } catch (err) {
@@ -97,6 +98,7 @@ export function ApiKeysDialog() {
       setNewKey(null);
       setError(null);
       setName("");
+      setScope("write");
     }
   }
 
@@ -111,7 +113,8 @@ export function ApiKeysDialog() {
           <DialogTitle>AI access (MCP)</DialogTitle>
           <DialogDescription>
             Let AI tools add purchases and read your transactions. Connect them
-            to the endpoint below with an API key as a bearer token.
+            to the endpoint below with an API key as a bearer token. Read-only
+            keys can&apos;t add purchases.
           </DialogDescription>
         </DialogHeader>
 
@@ -150,6 +153,15 @@ export function ApiKeysDialog() {
                 maxLength={64}
                 aria-label="Key name"
               />
+              <select
+                value={scope}
+                onChange={(e) => setScope(e.target.value as "read" | "write")}
+                aria-label="Key access"
+                className="h-8 rounded-md border bg-transparent px-2 text-sm"
+              >
+                <option value="write">Read and write</option>
+                <option value="read">Read only</option>
+              </select>
               <Button type="submit" size="sm" disabled={creating || !name.trim()}>
                 {creating ? "Creating…" : "Create key"}
               </Button>
@@ -170,6 +182,7 @@ export function ApiKeysDialog() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate font-medium">{key.name}</span>
+                        {key.scope === "read" && <Badge variant="outline">Read only</Badge>}
                         {key.revokedAt !== null && (
                           <Badge variant="secondary">Revoked</Badge>
                         )}

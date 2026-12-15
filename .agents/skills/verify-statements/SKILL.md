@@ -37,6 +37,14 @@ Installs `playwright` and `@modelcontextprotocol/client@2.4.0` under `/tmp/verif
 
 Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
 
+### MCP before/after snapshots
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh snapshot /tmp/verify-statements/<name> [read|write]
+```
+
+Runs only `mcp-snapshot.cjs` (flag must be on). Without a scope it seeds two fixed trades if the fake user has none, then writes `tools.json`, `list_transactions.json` and `get_portfolio_summary.json` (valued at a fixed `priceUSD`, so only `price.asOf` changes between runs). With a scope it creates a key of that scope and writes `add_purchase-<scope>.json`. Local data persists across Cleanup/Launch, so a before and an after run are comparable.
+
 | File in `/tmp/verify-statements/` | What |
 | --- | --- |
 | `01-sign-in-1280.png` | `/sign-in` before signing in. |

@@ -10,12 +10,14 @@ import { internal } from "./_generated/api";
 import {
   API_KEY_DISPLAY_LENGTH,
   API_KEY_PREFIX,
+  apiKeyScope,
   hashApiKey,
-  requireApiKeyUser,
 } from "./lib/apiKeys";
 
 /** Only refresh `lastUsedAt` once per minute to avoid a write on every MCP request. */
 const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+
+const vScope = v.union(v.literal("read"), v.literal("write"));
 
 /**
  * Creates a new API key for the signed-in user and returns the raw key.
@@ -25,7 +27,7 @@ const LAST_USED_WRITE_INTERVAL_MS = 60_000;
  * The raw key is returned exactly once — only its hash is stored.
  */
 export const createApiKey = action({
-  args: { name: v.string() },
+  args: { name: v.string(), scope: v.optional(vScope) },
   handler: async (ctx, args): Promise<{ key: string; prefix: string }> => {
     // auth 2.0.0 types runQuery from convex 1.48; 1.50's action runQuery differs. Documented as supported in actions. Remove when @convex-dev/auth fixes the type.
     const userId = await getAuthUserId(
@@ -50,6 +52,7 @@ export const createApiKey = action({
       name,
       prefix,
       hashedKey: await hashApiKey(key),
+      scope: args.scope ?? "write",
     });
     return { key, prefix };
   },
@@ -57,7 +60,7 @@ export const createApiKey = action({
 
 /** Persists a hashed key for the calling user. Called only from `createApiKey`. */
 export const storeApiKey = internalMutation({
-  args: { name: v.string(), prefix: v.string(), hashedKey: v.string() },
+  args: { name: v.string(), prefix: v.string(), hashedKey: v.string(), scope: vScope },
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Unauthenticated");
@@ -66,6 +69,7 @@ export const storeApiKey = internalMutation({
       name: args.name,
       prefix: args.prefix,
       hashedKey: args.hashedKey,
+      scope: args.scope,
       createdAt: Date.now(),
     });
     return null;
@@ -87,6 +91,7 @@ export const listApiKeys = query({
       _id: k._id,
       name: k.name,
       prefix: k.prefix,
+      scope: apiKeyScope(k),
       createdAt: k.createdAt,
       lastUsedAt: k.lastUsedAt ?? null,
       revokedAt: k.revokedAt ?? null,
@@ -110,26 +115,22 @@ export const revokeApiKey = mutation({
 });
 
 /**
- * Checks a raw key presented by an MCP client and records its use.
- * Returns `null` instead of throwing so the MCP route can answer with a 401.
+ * Resolves the hash of a bearer key for the MCP HTTP action (convex/http.ts)
+ * and records its use. Internal: the raw key never leaves the HTTP action.
+ * Returns `null` for unknown and revoked keys alike.
  */
-export const verifyApiKey = mutation({
-  args: { apiKey: v.string() },
+export const authenticate = internalMutation({
+  args: { hashedKey: v.string() },
   handler: async (ctx, args) => {
-    try {
-      const { keyId } = await requireApiKeyUser(ctx, args.apiKey);
-      const key = await ctx.db.get(keyId);
-      const now = Date.now();
-      if (
-        key &&
-        (key.lastUsedAt === undefined ||
-          now - key.lastUsedAt > LAST_USED_WRITE_INTERVAL_MS)
-      ) {
-        await ctx.db.patch(keyId, { lastUsedAt: now });
-      }
-      return { keyId };
-    } catch {
-      return null;
+    const key = await ctx.db
+      .query("apiKeys")
+      .withIndex("by_hashedKey", (q) => q.eq("hashedKey", args.hashedKey))
+      .unique();
+    if (!key || key.revokedAt !== undefined) return null;
+    const now = Date.now();
+    if (key.lastUsedAt === undefined || now - key.lastUsedAt > LAST_USED_WRITE_INTERVAL_MS) {
+      await ctx.db.patch(key._id, { lastUsedAt: now });
     }
+    return { userId: key.userId, scope: apiKeyScope(key) };
   },
 });
