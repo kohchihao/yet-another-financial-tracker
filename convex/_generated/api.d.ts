@@ -15,6 +15,7 @@ import type * as cards from "../cards.js";
 import type * as http from "../http.js";
 import type * as lib_apiKeys from "../lib/apiKeys.js";
 import type * as lib_cards from "../lib/cards.js";
+import type * as lib_session from "../lib/session.js";
 import type * as lib_transactions from "../lib/transactions.js";
 import type * as mcp from "../mcp.js";
 import type * as prices from "../prices.js";
@@ -36,6 +37,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/apiKeys": typeof lib_apiKeys;
   "lib/cards": typeof lib_cards;
+  "lib/session": typeof lib_session;
   "lib/transactions": typeof lib_transactions;
   mcp: typeof mcp;
   prices: typeof prices;

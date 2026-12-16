@@ -2,19 +2,14 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import { statementSchema } from "../lib/statements/schema";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
 import { userCards } from "./lib/cards";
+import { requireUser } from "./lib/session";
 
 // Settings > Cards. Only the signed-in owner adds and edits cards; there is no
 // delete (statements point at cards). Agents read them via list_cards.
 // Bad input comes back as { ok: false, error } for the form to show; a missing
 // session or someone else's card throws.
-
-async function requireUser(ctx: QueryCtx | MutationCtx) {
-  const userId = await getAuthUserId(ctx);
-  if (!userId) throw new ConvexError("Unauthenticated");
-  return userId;
-}
 
 const invalid = (error: string) => ({ ok: false, error }) as const;
 

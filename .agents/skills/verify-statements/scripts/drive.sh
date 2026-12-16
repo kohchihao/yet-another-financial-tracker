@@ -7,6 +7,7 @@
 #   drive.sh keys <outDir>                    drive-ui.cjs keys (API key dialog shots)
 #   drive.sh spending <outDir>                empties cards/statements/spendRows/merchantRules on the
 #                                             local deployment, then drive-ui.cjs spending
+#   drive.sh transactions <outDir>            the same emptying, then drive-ui.cjs transactions
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -24,7 +25,8 @@ case "${1:-}" in
   snapshot) shift; exec node "$SCRIPTS/mcp-snapshot.cjs" "$@" ;;
   statements) shift; exec node "$SCRIPTS/mcp-statements.cjs" "$@" ;;
   keys) shift; exec node "$SCRIPTS/drive-ui.cjs" keys "$@" ;;
-  spending)
+  spending | transactions)
+    mode=$1
     shift
     empty=$(mktemp --suffix=.json)
     echo '[]' >"$empty"
@@ -33,7 +35,7 @@ case "${1:-}" in
     done
     rm -f "$empty"
     echo "drive: emptied cards, statements, spendRows and merchantRules on the local deployment"
-    exec node "$SCRIPTS/drive-ui.cjs" spending "$@" ;;
+    exec node "$SCRIPTS/drive-ui.cjs" "$mode" "$@" ;;
 esac
 
 bash "$CSPX_SCRIPTS/doctor.sh" >/dev/null

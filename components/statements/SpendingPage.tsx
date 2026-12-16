@@ -21,7 +21,7 @@ import { FlagPill } from './FlagPill';
 
 type Ready = Extract<ReturnType<typeof useSpendingViewModel>, { kpis: unknown }>;
 
-const TONE: Record<NonNullable<Tone>, string> = {
+export const TONE: Record<NonNullable<Tone>, string> = {
   good: 'text-emerald-600 dark:text-emerald-400',
   bad: 'text-red-600 dark:text-red-400',
   warn: 'text-amber-700 dark:text-amber-400',
@@ -57,7 +57,7 @@ function MonthSelect({ vm }: { vm: Ready }) {
   );
 }
 
-function PrivacyButton({ vm }: { vm: Ready }) {
+export function PrivacyButton({ vm }: { vm: { isPrivate: boolean; togglePrivacy: () => void } }) {
   return (
     <Button
       variant="ghost"
@@ -276,6 +276,20 @@ function LatestRows({ vm }: { vm: Ready }) {
   );
 }
 
+export function NoStatements() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>No statements yet</CardTitle>
+        <CardDescription>
+          Statements are imported by AI agents over MCP (see AI access on the CSPX Tracker page). Add the cards they
+          belong to in <Link href="/dashboard/settings/cards" className="underline underline-offset-2">Settings › Cards</Link> first.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
 export function SpendingPage() {
   const vm = useSpendingViewModel();
   if (vm.status === 'loading') return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
@@ -285,15 +299,7 @@ export function SpendingPage() {
         <MonthSelect vm={vm} />
       </div>
       {vm.status === 'empty' ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No statements yet</CardTitle>
-            <CardDescription>
-              Statements are imported by AI agents over MCP (see AI access on the CSPX Tracker page). Add the cards they
-              belong to in <Link href="/dashboard/settings/cards" className="underline underline-offset-2">Settings › Cards</Link> first.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <NoStatements />
       ) : (
         <>
           <Kpis vm={vm} />

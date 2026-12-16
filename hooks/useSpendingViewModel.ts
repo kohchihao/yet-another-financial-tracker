@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePrivacy } from '@/context/PrivacyContext';
 import { api } from '@/convex/_generated/api';
-import { toCsv } from '@/lib/statements/csv';
+import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';
 import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/lib/statements/format';
 import { addMonths } from '@/lib/statements/spending';
 
@@ -13,17 +13,6 @@ export type ChartRange = '12m' | '6m' | 'ytd';
 export type Tone = 'good' | 'bad' | 'warn' | 'muted' | undefined;
 
 const LATEST_ROWS = 8;
-
-function download(filename: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-const decimal = (cents: number) => `${cents < 0 ? '-' : ''}${(Math.abs(cents) / 100).toFixed(2)}`;
 
 export function useSpendingViewModel() {
   const [selectedMonth, setMonth] = useState<string>();
@@ -110,7 +99,7 @@ export function useSpendingViewModel() {
     rowsFooter: `Showing ${Math.min(LATEST_ROWS, rows.length)} of ${rows.length} · outgoing only · refunds and payments hidden`,
     canExport: data.rows.length > 0,
     exportCsv: () =>
-      download(
+      downloadCsv(
         `spending-${month}.csv`,
         toCsv(
           ['Txn date', 'Description', 'Category', 'Card', 'Kind', 'Amount SGD', 'Foreign', 'Flags'],
@@ -120,7 +109,7 @@ export function useSpendingViewModel() {
             row.category,
             `${row.card.label} ${row.card.last4}`,
             row.kind,
-            decimal(row.amountCents),
+            csvAmount(row.amountCents),
             row.foreign ? formatForeign(row.foreign) : '',
             row.flags.map((flag) => FLAG_LABELS[flag]).join('; '),
           ]),

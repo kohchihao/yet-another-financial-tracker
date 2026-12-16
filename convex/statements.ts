@@ -1,13 +1,17 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { zodToConvex } from "convex-helpers/server/zod4";
-import { v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
+import { z } from "zod";
 import { todayInAppTimeZone } from "../lib/mcp/dates";
 import { deriveFlags, type FlagRow } from "../lib/statements/flags";
 import {
   CATEGORIES,
+  FLAGS,
+  OUTGOING_KINDS,
   statementRowSchema,
   statementSchema,
   type Flag,
+  type RowKind,
   type StatementInput,
 } from "../lib/statements/schema";
 import { addMonths, isOutgoing, outgoingByCard, spendingSummary } from "../lib/statements/spending";
@@ -16,14 +20,16 @@ import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
+  mutation,
   query,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { userCards } from "./lib/cards";
+import { requireUser } from "./lib/session";
 
 // Statement import, replace and reads for the MCP tools (lib/mcp/server.ts),
-// plus the signed-in Spending page query (spendingDashboard).
+// plus the signed-in Spending and Transactions page queries and web edits.
 // Every write check runs before the first write, so a failure returns
 // { ok: false, error } and writes nothing. Rows keep the category the agent
 // sent; the agent applies merchant rules itself (list_categories returns them).
@@ -31,7 +37,9 @@ import { userCards } from "./lib/cards";
 const vPayload = zodToConvex(statementSchema);
 const vCard = zodToConvex(statementSchema.shape.card);
 const vMonth = v.string(); // YYYY-MM
+const vCategory = zodToConvex(statementRowSchema.shape.category);
 const ROWS_PAGE_SIZE = 50;
+const TRANSACTIONS_PAGE_SIZE = 20;
 
 const publicCard = ({ issuer, product, last4, label }: Doc<"cards">) => ({ issuer, product, last4, label });
 
@@ -292,7 +300,7 @@ export const listSpendRows = internalQuery({
     userId: v.id("users"),
     month: v.optional(vMonth),
     card: v.optional(vCard),
-    category: v.optional(zodToConvex(statementRowSchema.shape.category)),
+    category: v.optional(vCategory),
     flaggedOnly: v.optional(v.boolean()),
     search: v.optional(v.string()),
     cursor: v.optional(v.string()),
@@ -385,5 +393,184 @@ export const spendingDashboard = query({
         flags,
       })),
     };
+  },
+});
+
+// --- Transactions page (session auth, the signed-in user's rows only) ---
+
+const OUTGOING = new Set<RowKind>(OUTGOING_KINDS);
+
+const vTransactionFilters = v.object({
+  month: v.optional(vMonth),
+  cardId: v.optional(v.id("cards")),
+  category: v.optional(vCategory),
+  flaggedOnly: v.optional(v.boolean()),
+  search: v.optional(v.string()), // merchant text, or an amount such as "18.40" or "S$1,174.93"
+  sort: v.optional(
+    v.union(v.literal("date_desc"), v.literal("date_asc"), v.literal("amount_desc"), v.literal("amount_asc")),
+  ),
+});
+type TransactionFilters = Infer<typeof vTransactionFilters>;
+type Flagged = { row: Doc<"spendRows">; flags: Flag[] };
+
+// Outgoing rows (purchases, fees, interest; excluded ones too) matching the
+// filters, sorted (default: date, newest first).
+function matchTransactions(flagged: Flagged[], f: TransactionFilters) {
+  const text = f.search?.trim().toUpperCase();
+  const amount = text?.replace(/^S\$/, "").replaceAll(",", "");
+  const isAmount = !!amount && /^\d*\.?\d+$/.test(amount);
+  const newest = flagged
+    .filter(
+      ({ row, flags }) =>
+        OUTGOING.has(row.kind) &&
+        (!f.month || row.txnDate.startsWith(f.month)) &&
+        (!f.cardId || row.cardId === f.cardId) &&
+        (!f.category || row.category === f.category) &&
+        (!f.flaggedOnly || (flags.length > 0 && !row.excluded)) &&
+        (!text ||
+          row.description.toUpperCase().includes(text) ||
+          (isAmount && (row.amountCents / 100).toFixed(2).includes(amount))),
+    )
+    .reverse(); // `flagged` is oldest first
+  const sort = f.sort ?? "date_desc";
+  if (sort === "date_desc") return newest;
+  if (sort === "date_asc") return newest.reverse();
+  // Stable sort: equal amounts stay newest first.
+  const dir = sort === "amount_asc" ? 1 : -1;
+  return newest.sort((a, b) => dir * (a.row.amountCents - b.row.amountCents));
+}
+
+async function transactionView(ctx: QueryCtx, userId: Id<"users">) {
+  const cards = await userCards(ctx, userId);
+  const byId = new Map(cards.map((card) => [card._id as string, card]));
+  return {
+    cards,
+    view: ({ row, flags }: Flagged) => ({
+      id: row._id,
+      txnDate: row.txnDate,
+      postDate: row.postDate,
+      description: row.description,
+      merchantKey: row.merchantKey,
+      category: row.category,
+      kind: row.kind,
+      amountCents: row.amountCents,
+      foreign: row.foreign,
+      excluded: row.excluded,
+      card: { label: byId.get(row.cardId)?.label ?? "", last4: byId.get(row.cardId)?.last4 ?? "" },
+      flags,
+    }),
+  };
+}
+
+/**
+ * One page (20 rows) of the signed-in user's outgoing rows matching the
+ * filters, with totals over every match. Excluded rows are listed but left
+ * out of the totals. Null when signed out.
+ */
+export const transactions = query({
+  args: { ...vTransactionFilters.fields, page: v.optional(v.number()) },
+  handler: async (ctx, { page = 1, ...filters }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const flagged = await rowsWithFlags(ctx, userId);
+    const { cards, view } = await transactionView(ctx, userId);
+    const matches = matchTransactions(flagged, filters);
+    const pageCount = Math.max(1, Math.ceil(matches.length / TRANSACTIONS_PAGE_SIZE));
+    const current = Math.min(Math.max(1, Math.floor(page)), pageCount);
+    const start = (current - 1) * TRANSACTIONS_PAGE_SIZE;
+    const pageRows = matches.slice(start, start + TRANSACTIONS_PAGE_SIZE);
+    const sum = (rows: Flagged[]) => rows.reduce((cents, { row }) => cents + (row.excluded ? 0 : row.amountCents), 0);
+    return {
+      hasStatements: flagged.length > 0,
+      months: [...new Set(flagged.map(({ row }) => row.txnDate.slice(0, 7)))].sort().reverse(),
+      cards: cards.map(({ _id, label, last4 }) => ({ id: _id, label, last4 })),
+      total: matches.length,
+      shownCents: sum(matches),
+      feesCents: sum(matches.filter(({ row }) => row.kind !== "purchase")),
+      flaggedCount: matches.filter(({ row, flags }) => !row.excluded && flags.length > 0).length,
+      page: current,
+      pageCount,
+      pageStart: start,
+      pageCents: sum(pageRows),
+      rows: pageRows.map(view),
+    };
+  },
+});
+
+/** Every row matching the filters, in the same order, for the CSV export. Null when signed out. */
+export const exportTransactions = query({
+  args: vTransactionFilters.fields,
+  handler: async (ctx, filters) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const { view } = await transactionView(ctx, userId);
+    return matchTransactions(await rowsWithFlags(ctx, userId), filters).map(view);
+  },
+});
+
+/** The rows, if they all belong to the signed-in user; throws otherwise. */
+async function ownRows(ctx: MutationCtx, ids: Id<"spendRows">[]) {
+  const userId = await requireUser(ctx);
+  const rows = await Promise.all(ids.map((id) => ctx.db.get(id)));
+  const owned = rows.filter((row): row is Doc<"spendRows"> => row?.userId === userId);
+  if (owned.length !== ids.length) throw new ConvexError("Transaction not found.");
+  return { userId, rows: owned };
+}
+
+/**
+ * Sets the category of up to one page of rows. With applyToMerchant, also
+ * saves a merchant rule for each row's merchantKey (agents read it through
+ * list_categories and apply it on later imports; the server does not) and
+ * re-categorises the user's other rows of that merchant. Returns how many
+ * rows changed.
+ */
+export const setCategory = mutation({
+  args: { ids: v.array(v.id("spendRows")), category: vCategory, applyToMerchant: v.optional(v.boolean()) },
+  handler: async (ctx, { ids, category, applyToMerchant }) => {
+    if (ids.length > TRANSACTIONS_PAGE_SIZE) throw new ConvexError("Select at most one page of rows.");
+    const { userId, rows } = await ownRows(ctx, ids);
+    const changed = new Set<Id<"spendRows">>();
+    const recategorise = async (row: Doc<"spendRows">) => {
+      if (row.category === category) return;
+      await ctx.db.patch(row._id, { category });
+      changed.add(row._id);
+    };
+    for (const row of rows) await recategorise(row);
+    if (applyToMerchant) {
+      for (const merchantKey of new Set(rows.map((row) => row.merchantKey))) {
+        const rule = await ctx.db
+          .query("merchantRules")
+          .withIndex("by_userId_and_merchantKey", (q) => q.eq("userId", userId).eq("merchantKey", merchantKey))
+          .unique();
+        if (rule) await ctx.db.patch(rule._id, { category });
+        else await ctx.db.insert("merchantRules", { userId, merchantKey, category });
+        const merchantRows = ctx.db
+          .query("spendRows")
+          .withIndex("by_userId_and_merchantKey", (q) => q.eq("userId", userId).eq("merchantKey", merchantKey));
+        for await (const row of merchantRows) await recategorise(row);
+      }
+    }
+    return { updated: changed.size };
+  },
+});
+
+/** Excluded rows stay listed but are left out of every total. */
+export const setExcluded = mutation({
+  args: { id: v.id("spendRows"), excluded: v.boolean() },
+  handler: async (ctx, { id, excluded }) => {
+    await ownRows(ctx, [id]);
+    await ctx.db.patch(id, { excluded });
+    return null;
+  },
+});
+
+export const dismissFlag = mutation({
+  args: { id: v.id("spendRows"), flag: zodToConvex(z.enum(FLAGS)) },
+  handler: async (ctx, { id, flag }) => {
+    const { rows } = await ownRows(ctx, [id]);
+    if (!rows[0].dismissedFlags.includes(flag)) {
+      await ctx.db.patch(id, { dismissedFlags: [...rows[0].dismissedFlags, flag] });
+    }
+    return null;
   },
 });

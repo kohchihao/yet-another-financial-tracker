@@ -2,8 +2,9 @@
 import { registerCore } from "@convex-dev/auth/test";
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { FunctionArgs } from "convex/server";
+import { api, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import * as cardsModule from "./cards";
 import schema from "./schema";
 
@@ -143,4 +144,164 @@ test("spendingDashboard: signed out is null; signed in returns the month's figur
   ]);
   expect(dash!.rows[0].card).toEqual({ label: "UOB PPV", last4: "4821" });
   expect(await as.query(api.statements.spendingDashboard, { month: "2026-11" })).toMatchObject({ month: "2026-11", statementsImported: 1, outgoingCents: 2398 });
+});
+
+// --- Transactions page: statements.transactions / exportTransactions and the web edits ---
+
+type Row = { day: string; description: string; cents: number; kind?: "purchase" | "fee" | "payment"; category?: Doc<"spendRows">["category"] };
+
+async function seedRows(t: TestConvex, userId: Id<"users">, cardId: Id<"cards">, rows: Row[]) {
+  return t.run(async (ctx) => {
+    const statementId = await ctx.db.insert("statements", { userId, cardId, statementMonth: "2026-12", periodStart: "", periodEnd: "", printedTotalCents: 0, source: { kind: "pdf", sha256: "0".repeat(64) }, rowCount: rows.length, importedAt: 0 });
+    const ids: Id<"spendRows">[] = [];
+    for (const { day, description, cents, kind = "purchase", category = "Dining" } of rows) {
+      ids.push(await ctx.db.insert("spendRows", { userId, cardId, statementId, txnDate: `2026-${day}`, description, merchantKey: description, amountCents: cents, kind, category, excluded: false, dismissedFlags: [] }));
+    }
+    return ids;
+  });
+}
+
+async function userWithCard(t: TestConvex, last4 = "4821") {
+  const user = await signedInUser(t);
+  const added = await user.as.mutation(api.cards.addCard, { ...UOB, last4 });
+  if (!added.ok) throw new Error(added.error);
+  return { ...user, cardId: added.id };
+}
+
+test("transactions and edits need a session", async () => {
+  const t = setup();
+  const { userId, cardId } = await userWithCard(t);
+  const [id] = await seedRows(t, userId, cardId, [{ day: "12-01", description: "KOPITIAM", cents: 720 }]);
+  expect(await t.query(api.statements.transactions, {})).toBeNull();
+  expect(await t.query(api.statements.exportTransactions, {})).toBeNull();
+  await expect(t.mutation(api.statements.setCategory, { ids: [id], category: "Other" })).rejects.toThrow("Unauthenticated");
+  await expect(t.mutation(api.statements.setExcluded, { id, excluded: true })).rejects.toThrow("Unauthenticated");
+  await expect(t.mutation(api.statements.dismissFlag, { id, flag: "new_merchant" })).rejects.toThrow("Unauthenticated");
+});
+
+test("transactions: 20 per page, newest first, outgoing only, filters, sort and export", async () => {
+  const t = setup();
+  const { userId, as, cardId } = await userWithCard(t);
+  const citi = await as.mutation(api.cards.addCard, { issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards" });
+  if (!citi.ok) throw new Error(citi.error);
+  // 45 November purchases (1.00 .. 45.00); December: two cards, a fee and a payment.
+  await seedRows(t, userId, cardId, Array.from({ length: 45 }, (_, i) => ({ day: `11-${String((i % 28) + 1).padStart(2, "0")}`, description: `SHOP ${i}`, cents: (i + 1) * 100 })));
+  await seedRows(t, userId, cardId, [
+    { day: "12-02", description: "TOAST BOX", cents: 960 },
+    { day: "12-03", description: "FOREIGN TXN FEE", cents: 1308, kind: "fee", category: "Fees" },
+    { day: "12-04", description: "PAYMENT - THANK YOU", cents: -50000, kind: "payment", category: "Other" },
+  ]);
+  await seedRows(t, userId, citi.id, [{ day: "12-05", description: "FAIRPRICE FINEST", cents: 18640, category: "Groceries" }]);
+
+  const page1 = (await as.query(api.statements.transactions, {}))!;
+  expect(page1).toMatchObject({ hasStatements: true, months: ["2026-12", "2026-11"], total: 48, page: 1, pageCount: 3, pageStart: 0 });
+  expect(page1.rows).toHaveLength(20);
+  expect(page1.rows.slice(0, 3).map((r) => r.description)).toEqual(["FAIRPRICE FINEST", "FOREIGN TXN FEE", "TOAST BOX"]);
+  expect(page1.rows.some((r) => r.kind === "payment")).toBe(false);
+  expect(page1.shownCents).toBe(45 * 46 * 50 + 960 + 1308 + 18640);
+  expect(page1.feesCents).toBe(1308);
+  expect(page1.pageCents).toBe(page1.rows.reduce((sum, r) => sum + r.amountCents, 0));
+  const page3 = (await as.query(api.statements.transactions, { page: 3 }))!;
+  expect(page3).toMatchObject({ page: 3, pageStart: 40 });
+  expect(page3.rows).toHaveLength(8);
+  expect(await as.query(api.statements.transactions, { page: 99 })).toMatchObject({ page: 3 });
+  expect(await as.query(api.statements.transactions, { page: 0 })).toMatchObject({ page: 1 });
+
+  const pick = async (args: FunctionArgs<typeof api.statements.transactions>) => (await as.query(api.statements.transactions, args))!;
+  expect((await pick({ month: "2026-12" })).total).toBe(3);
+  expect((await pick({ cardId: citi.id })).rows.map((r) => r.card)).toEqual([{ label: "Citi Rewards", last4: "3318" }]);
+  expect((await pick({ category: "Fees" })).rows.map((r) => r.description)).toEqual(["FOREIGN TXN FEE"]);
+  expect((await pick({ search: "toast" })).rows.map((r) => r.description)).toEqual(["TOAST BOX"]);
+  expect((await pick({ search: "S$186.40" })).rows.map((r) => r.description)).toEqual(["FAIRPRICE FINEST"]);
+  expect((await pick({ search: "45.00" })).rows.map((r) => r.description)).toEqual(["SHOP 44"]);
+  // December: two first purchases (new merchant) and an FX fee.
+  expect((await pick({ month: "2026-12", flaggedOnly: true })).total).toBe(3);
+  expect((await pick({ month: "2026-12", category: "Dining", search: "zzz" })).total).toBe(0);
+  expect((await pick({ sort: "amount_desc" })).rows.slice(0, 2).map((r) => r.amountCents)).toEqual([18640, 4500]);
+  expect((await pick({ sort: "amount_asc" })).rows.slice(0, 2).map((r) => r.amountCents)).toEqual([100, 200]);
+  expect((await pick({ sort: "date_asc" })).rows[0].txnDate).toBe("2026-11-01");
+
+  expect(await as.query(api.statements.exportTransactions, { month: "2026-11" })).toHaveLength(45);
+  expect(await as.query(api.statements.exportTransactions, { cardId, sort: "amount_desc" })).toHaveLength(47);
+
+  // Another user sees none of these rows.
+  const other = await signedInUser(t);
+  expect(await other.as.query(api.statements.transactions, {})).toMatchObject({ hasStatements: false, total: 0, rows: [] });
+  expect(await other.as.query(api.statements.exportTransactions, { cardId })).toEqual([]);
+});
+
+test("setCategory: one row, bulk, and apply-to-merchant saves the rule and re-categorises that merchant", async () => {
+  const t = setup();
+  const { userId, as, cardId } = await userWithCard(t);
+  const [shopee1, kopi, shopee2, toast] = await seedRows(t, userId, cardId, [
+    { day: "11-04", description: "SHOPEE SINGAPORE MP", cents: 6415, category: "Shopping" },
+    { day: "11-05", description: "KOPITIAM", cents: 720 },
+    { day: "12-04", description: "SHOPEE SINGAPORE MP", cents: 7415, category: "Shopping" },
+    { day: "12-06", description: "TOAST BOX", cents: 960 },
+  ]);
+  const categoryOf = async (id: Id<"spendRows">) => (await t.run((ctx) => ctx.db.get(id)))!.category;
+  const rules = async () => (await t.query(internal.statements.listCategories, { userId })).merchantRules;
+
+  expect(await as.mutation(api.statements.setCategory, { ids: [kopi], category: "Groceries" })).toEqual({ updated: 1 });
+  expect(await categoryOf(kopi)).toBe("Groceries");
+  expect(await rules()).toEqual([]);
+
+  expect(await as.mutation(api.statements.setCategory, { ids: [kopi, toast], category: "Other" })).toEqual({ updated: 2 });
+  expect([await categoryOf(kopi), await categoryOf(toast)]).toEqual(["Other", "Other"]);
+
+  expect(await as.mutation(api.statements.setCategory, { ids: [shopee2], category: "Groceries", applyToMerchant: true })).toEqual({ updated: 2 });
+  expect([await categoryOf(shopee1), await categoryOf(shopee2), await categoryOf(kopi)]).toEqual(["Groceries", "Groceries", "Other"]);
+  expect(await rules()).toEqual([{ merchantKey: "SHOPEE SINGAPORE MP", category: "Groceries" }]);
+  // Applying again updates the one rule.
+  await as.mutation(api.statements.setCategory, { ids: [shopee1], category: "Shopping", applyToMerchant: true });
+  expect(await rules()).toEqual([{ merchantKey: "SHOPEE SINGAPORE MP", category: "Shopping" }]);
+  expect(await categoryOf(shopee2)).toBe("Shopping");
+
+  const tooMany = Array.from({ length: 21 }, () => kopi);
+  await expect(as.mutation(api.statements.setCategory, { ids: tooMany, category: "Other" })).rejects.toThrow("Select at most one page of rows.");
+});
+
+test("exclude drops a row from the totals and the Spending page; dismissed flags are stored and hidden", async () => {
+  const t = setup();
+  const { userId, as, cardId } = await userWithCard(t);
+  const [first] = await seedRows(t, userId, cardId, [
+    { day: "12-03", description: "GRAB RIDES", cents: 1840 },
+    { day: "12-03", description: "GRAB RIDES", cents: 1840 },
+  ]);
+  const before = (await as.query(api.statements.transactions, {}))!;
+  expect(before).toMatchObject({ shownCents: 3680, flaggedCount: 2 });
+  expect(before.rows.map((r) => r.flags)).toEqual([["new_merchant", "possible_duplicate"], ["new_merchant"]]);
+
+  await as.mutation(api.statements.setExcluded, { id: first, excluded: true });
+  const after = (await as.query(api.statements.transactions, {}))!;
+  expect(after).toMatchObject({ total: 2, shownCents: 1840, pageCents: 1840, flaggedCount: 1 });
+  expect(after.rows.find((r) => r.id === first)!.excluded).toBe(true);
+  expect((await as.query(api.statements.transactions, { flaggedOnly: true }))!.total).toBe(1);
+  expect(await as.query(api.statements.spendingDashboard, {})).toMatchObject({ outgoingCents: 1840 });
+  await as.mutation(api.statements.setExcluded, { id: first, excluded: false });
+  expect(await as.query(api.statements.spendingDashboard, {})).toMatchObject({ outgoingCents: 3680 });
+
+  const duplicate = before.rows[0].id;
+  await as.mutation(api.statements.dismissFlag, { id: duplicate, flag: "possible_duplicate" });
+  await as.mutation(api.statements.dismissFlag, { id: duplicate, flag: "possible_duplicate" });
+  expect((await t.run((ctx) => ctx.db.get(duplicate)))!.dismissedFlags).toEqual(["possible_duplicate"]);
+  expect((await as.query(api.statements.transactions, {}))!.rows[0].flags).toEqual(["new_merchant"]);
+});
+
+test("edits refuse another user's rows and change nothing", async () => {
+  const t = setup();
+  const owner = await userWithCard(t);
+  const [id] = await seedRows(t, owner.userId, owner.cardId, [{ day: "12-01", description: "KOPITIAM", cents: 720 }]);
+  const intruder = await userWithCard(t, "9054");
+  const [own] = await seedRows(t, intruder.userId, intruder.cardId, [{ day: "12-01", description: "KOPITIAM", cents: 720 }]);
+
+  await expect(intruder.as.mutation(api.statements.setCategory, { ids: [own, id], category: "Other", applyToMerchant: true })).rejects.toThrow("Transaction not found.");
+  await expect(intruder.as.mutation(api.statements.setExcluded, { id, excluded: true })).rejects.toThrow("Transaction not found.");
+  await expect(intruder.as.mutation(api.statements.dismissFlag, { id, flag: "new_merchant" })).rejects.toThrow("Transaction not found.");
+  expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ category: "Dining", excluded: false, dismissedFlags: [] });
+  expect(await t.run((ctx) => ctx.db.get(own))).toMatchObject({ category: "Dining" });
+  expect(await t.run((ctx) => ctx.db.query("merchantRules").collect())).toEqual([]);
+  // Applying to a merchant only touches the caller's rows of it.
+  await intruder.as.mutation(api.statements.setCategory, { ids: [own], category: "Other", applyToMerchant: true });
+  expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject({ category: "Dining" });
 });

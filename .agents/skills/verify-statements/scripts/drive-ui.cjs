@@ -6,7 +6,8 @@
  *   node drive-ui.cjs refused     flag off: test sign-in refused, shot 06 + JSON log
  *   node drive-ui.cjs keys [dir]  AI access dialog: scope picker at 1280 and 390, Read only badge
  *   node drive-ui.cjs spending [dir]  Settings > Cards in the UI, statements over MCP, Spending page
- *                                 (drive.sh spending empties the statement tables first)
+ *   node drive-ui.cjs transactions [dir]  statements over MCP, then every Transactions page control
+ *                                 (drive.sh spending/transactions empty the statement tables first)
  *
  * Signs in through the app's own /auth/signin proxy, the same call the
  * browser makes for GitHub, so the session lands in the httpOnly cookie.
@@ -197,6 +198,8 @@ function statement(card, month, rows) {
     source: { kind: "pdf", sha256: require("crypto").randomBytes(32).toString("hex") },
     rows: rows.map(([day, description, cents, kind, category, foreign]) => ({
       txnDate: day.startsWith("p") ? `${prev}-${day.slice(1)}` : `${month}-${day}`,
+      // Posted the next day (days are at most 20, so it stays in the month).
+      postDate: day.startsWith("p") ? `${prev}-${Number(day.slice(1)) + 1}` : `${month}-${pad(Number(day) + 1)}`,
       description,
       amount: money(cents),
       kind,
@@ -206,23 +209,32 @@ function statement(card, month, rows) {
   };
 }
 
-/** A write key made with a page's fresh access token (no extra sign-in: the password is rate limited per user). */
-async function createWriteKey(accessToken) {
+/** Convex as the signed-in page's session (no extra sign-in: the password is rate limited per user). */
+function convexAs(accessToken) {
   const { ConvexHttpClient } = require("convex/browser");
-  const { anyApi } = require("convex/server");
   const convex = new ConvexHttpClient("http://127.0.0.1:3210");
   convex.setAuth(accessToken);
-  return (await convex.action(anyApi.apiKeys.createApiKey, { name: "spending-seed", scope: "write" })).key;
+  return convex;
 }
 
-async function importStatements(key, cards) {
+async function createWriteKey(accessToken) {
+  const { anyApi } = require("convex/server");
+  return (await convexAs(accessToken).action(anyApi.apiKeys.createApiKey, { name: "statements-seed", scope: "write" })).key;
+}
+
+async function mcpClient(key) {
   const { Client, StreamableHTTPClientTransport } = require("@modelcontextprotocol/client");
-  const client = new Client({ name: "verify-statements-spending", version: "0" });
+  const client = new Client({ name: "verify-statements-ui", version: "0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${origin}/api/mcp`), {
       requestInit: { headers: { Authorization: `Bearer ${key}` } },
     }),
   );
+  return client;
+}
+
+async function importStatements(key, cards) {
+  const client = await mcpClient(key);
   const current = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 7);
   const results = [];
   for (let i = 0; i < 6; i++) {
@@ -409,6 +421,313 @@ async function spending(browser) {
   }
 }
 
+// --- transactions: two cards, six months over MCP, then every Transactions page control ---
+
+const sgd = (cents) => `S$${(cents / 100).toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cents = (text) => Math.round(Number(text.replace(/[^\d.-]/g, "")) * 100);
+
+/** The seeded outgoing rows (what the page lists), from the same data importStatements sends. */
+function seededOutgoing(current) {
+  const rows = [];
+  for (let i = 0; i < 6; i++) {
+    const month = addMonths(current, i - 5);
+    for (const [issuer, card] of [["UOB", "UOB PPV ··4821"], ["Citi", "Citi Rewards ··3318"]]) {
+      for (const [day, description, amount, kind, category] of monthRows(issuer, i, 5)) {
+        if (kind === "payment" || kind === "refund") continue;
+        rows.push({ month: day.startsWith("p") ? addMonths(month, -1) : month, card, description, amount, category });
+      }
+    }
+  }
+  return rows;
+}
+
+async function transactions(browser) {
+  const { anyApi } = require("convex/server");
+  const desktop = await signedInPage(browser, { viewport: DESKTOP });
+  const page = desktop.page;
+  const convex = convexAs(desktop.accessToken);
+  const key = await createWriteKey(desktop.accessToken);
+  const { page: phone } = await signedInPage(browser, { viewport: MOBILE, isMobile: true, hasTouch: true });
+  const pages = [[page, 1280], [phone, 390]];
+  const visible = (locator) => locator.filter({ visible: true });
+  const open = (p, url = "/dashboard/transactions") => p.goto(`${origin}${url}`, { waitUntil: "networkidle" });
+  const shotBoth = async (name, prepare) => {
+    for (const [p, width] of pages) {
+      await prepare(p, width);
+      await shot(p, `${name}-${width}.png`);
+    }
+  };
+  const pagerTotal = async (p) => Number((await visible(p.getByText(/^Showing \d+–\d+ of \d+/)).first().textContent()).match(/of (\d+)/)[1]);
+  const showing = (p, n) =>
+    n === 0
+      ? p.getByText("No transactions match these filters").waitFor()
+      : visible(p.getByText(new RegExp(`^Showing \\d+–\\d+ of ${n} ·`))).first().waitFor();
+  const kpi = async (p, label) => (await p.locator('[data-slot="card"]', { hasText: label }).locator("p").nth(1).textContent()).trim();
+  const firstRow = (p, width) => (width === 1280 ? p.locator("main tbody tr") : p.locator("main ul > li")).first();
+  const setFilters = async (p, width, { search, month, card, category, flagged } = {}) => {
+    await open(p);
+    await visible(p.getByText(/^Showing 1–/)).first().waitFor({ timeout: 30000 });
+    if (search) await p.getByLabel("Search").fill(search);
+    if (month) await p.getByLabel("Month", { exact: true }).selectOption(month);
+    if (card) await p.getByLabel("Card", { exact: true }).selectOption({ label: card });
+    if (category) await p.getByLabel("Category", { exact: true }).selectOption(category);
+    if (flagged) await p.getByText(width === 1280 ? "Flagged only" : "Flagged", { exact: true }).click();
+  };
+
+  // 1. No statements yet: the empty state, with no import or upload controls.
+  await shotBoth("t01-empty", async (p) => {
+    await open(p);
+    await p.getByText("No statements yet").waitFor();
+  });
+  check("empty state has no import/upload buttons", (await page.getByRole("button", { name: /import|upload/i }).count()) === 0);
+
+  // 2. Two cards (the Cards page's session mutation) and six months of statements over MCP.
+  await convex.mutation(anyApi.cards.addCard, { issuer: "UOB", product: "PPV", last4: "4821", label: "UOB PPV" });
+  await convex.mutation(anyApi.cards.addCard, { issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards" });
+  const seeded = await importStatements(key, [{ issuer: "UOB", last4: "4821" }, { issuer: "Citi", last4: "3318" }]);
+  check("MCP imports for both cards", seeded.results.every((r) => r.endsWith(": imported")), seeded.results);
+  const outgoing = seededOutgoing(seeded.current);
+  const count = (f) =>
+    outgoing.filter(
+      (r) =>
+        (!f.month || r.month === f.month) &&
+        (!f.card || r.card === f.card) &&
+        (!f.category || r.category === f.category) &&
+        (!f.search || r.description.includes(f.search)),
+    ).length;
+  check(`seeded ${outgoing.length} outgoing rows: more than one page`, outgoing.length > 20);
+
+  // 3. Default list (desktop table, mobile list): newest first, page 1 of 2.
+  await shotBoth("t02-default", async (p, width) => {
+    await setFilters(p, width);
+    await showing(p, outgoing.length);
+    check(`default list at ${width}: ${outgoing.length} outgoing rows`, (await pagerTotal(p)) === outgoing.length);
+    if (width === 1280) check("default sort: date, newest first", await p.getByText("Sorted by date, newest first").isVisible());
+  });
+  const flaggedCount = Number((await kpi(page, "Needs a look")).match(/\d+/)[0]);
+
+  // 4. Each filter, then combined.
+  const UOB = "UOB PPV ··4821";
+  const CITI = "Citi Rewards ··3318";
+  const filters = [
+    ["t03-filter-search", { search: "GRAB" }, count({ search: "GRAB" })],
+    ["t04-filter-month", { month: seeded.current }, count({ month: seeded.current })],
+    ["t05-filter-card", { card: CITI }, count({ card: CITI })],
+    ["t06-filter-category", { category: "Dining" }, count({ category: "Dining" })],
+    ["t07-filter-flagged", { flagged: true }, flaggedCount],
+    // This month's UOB transport: two GRAB rides, one of them the possible duplicate.
+    ["t08-filter-combined", { month: seeded.current, card: UOB, category: "Transport", flagged: true }, 1],
+  ];
+  for (const [name, f, expected] of filters) {
+    await shotBoth(name, async (p, width) => {
+      await setFilters(p, width, f);
+      await showing(p, expected);
+      check(`${name} at ${width}: ${expected} rows`, (await pagerTotal(p)) === expected);
+    });
+  }
+
+  // 5. Sorted by amount, largest then smallest first.
+  const amounts = outgoing.map((r) => r.amount);
+  for (const [name, button, option, want] of [
+    ["t09-sort-amount-desc", 1, "amount_desc", Math.max(...amounts)],
+    ["t10-sort-amount-asc", 2, "amount_asc", Math.min(...amounts)],
+  ]) {
+    await shotBoth(name, async (p, width) => {
+      await setFilters(p, width);
+      if (width === 1280) for (let i = 0; i < button; i++) await p.getByRole("button", { name: "Amount" }).click();
+      else await p.getByLabel("Sort", { exact: true }).selectOption(option);
+      await firstRow(p, width).getByText(sgd(want), { exact: true }).waitFor();
+      check(`${name} at ${width}: first row ${sgd(want)}`, true);
+    });
+  }
+
+  // 6. Inline category edit: the totals of the category follow the change.
+  const groceries = async () => {
+    await setFilters(page, 1280, { category: "Groceries" });
+    await page.getByText(/^Showing|No transactions match/).first().waitFor();
+    return (await page.getByText("No transactions match these filters").count()) ? 0 : cents(await kpi(page, "Shown total"));
+  };
+  const edits = [
+    [page, 1280, "SHOPEE SINGAPORE MP", "Shopping", "Groceries"],
+    [phone, 390, "FAIRPRICE FINEST ORCHARD", "Groceries", "Shopping"],
+  ];
+  for (const [p, width, merchant, from, to] of edits) {
+    const groceriesBefore = await groceries();
+    await setFilters(p, width);
+    const button = visible(p.getByRole("button", { name: `Category for ${merchant}: ${from}` })).first();
+    const row = width === 1280 ? p.locator("main tbody tr", { has: button }) : p.locator("main ul > li", { has: button });
+    const rowCents = cents(await row.locator(".tabular-nums").first().textContent());
+    await button.click();
+    await p.getByRole("menuitem", { name: to, exact: true }).waitFor();
+    await shot(p, `t11-category-menu-${width}.png`);
+    await p.getByRole("menuitem", { name: to, exact: true }).click();
+    await visible(p.getByRole("button", { name: `Category for ${merchant}: ${to}` })).first().waitFor();
+    await shot(p, `t12-category-changed-${width}.png`);
+    const groceriesAfter = await groceries();
+    const delta = to === "Groceries" ? rowCents : -rowCents;
+    check(`category changed inline at ${width}: ${merchant} ${from} -> ${to}, Groceries total moves by ${sgd(rowCents)}`,
+      groceriesAfter - groceriesBefore === delta, { groceriesBefore, groceriesAfter, rowCents });
+  }
+
+  // 7. Apply to merchant: the rule is saved, every row of the merchant changes, list_categories returns it.
+  const applies = [
+    [page, 1280, "NETFLIX.COM", "Subscriptions", "Entertainment"],
+    [phone, 390, "TOAST BOX RAFFLES PLACE", "Dining", "Other"],
+  ];
+  for (const [p, width, merchant, from, to] of applies) {
+    const rows = count({ search: merchant });
+    await setFilters(p, width);
+    await visible(p.getByRole("button", { name: `Category for ${merchant}: ${from}` })).first().click();
+    await p.getByRole("menuitemcheckbox", { name: new RegExp(`Apply to every ${merchant.replace(".", "\\.")} row`) }).click();
+    await p.locator('[data-slot="dropdown-menu-checkbox-item"][data-checked]').waitFor();
+    // Focusing the menu scrolls the page a little; full-page shots of a scrolled page offset the fixed sidebar.
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await shot(p, `t13-apply-to-merchant-ticked-${width}.png`);
+    await p.getByRole("menuitem", { name: to, exact: true }).click();
+    await p.getByRole("status").getByText(`${merchant} is now ${to}: ${rows} rows changed`).waitFor();
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await shot(p, `t14-apply-to-merchant-notice-${width}.png`);
+    await setFilters(p, width, { search: merchant });
+    await showing(p, rows);
+    const changed = await visible(p.getByRole("button", { name: `Category for ${merchant}: ${to}` })).count();
+    await shot(p, `t15-apply-to-merchant-rows-${width}.png`);
+    check(`apply to merchant at ${width}: all ${rows} ${merchant} rows are ${to}`, changed === rows, { changed, rows });
+  }
+  const mcp = await mcpClient(key);
+  const categories = (await mcp.callTool({ name: "list_categories", arguments: {} })).structuredContent;
+  await mcp.close();
+  fs.writeFileSync(path.join(evidence, "t15-list_categories.json"), JSON.stringify(categories, null, 2) + "\n");
+  check(
+    "list_categories over MCP returns both new merchant rules",
+    categories.merchantRules.map((r) => `${r.merchantKey} -> ${r.category}`).sort().join("; ") ===
+      "NETFLIX.COM -> Entertainment; TOAST BOX RAFFLES PLACE -> Other",
+    categories.merchantRules,
+  );
+
+  // 8. Row menu, exclude (Spending totals before and after), dismiss a flag.
+  await shotBoth("t16-row-menu", async (p, width) => {
+    await setFilters(p, width, { search: "GRAB" });
+    await visible(p.getByRole("button", { name: "Actions for GRAB* RIDES SINGAPORE" })).first().click();
+    await p.getByRole("menuitem", { name: "Exclude from totals" }).waitFor();
+  });
+  for (const [p] of pages) await p.keyboard.press("Escape");
+
+  const outgoingNow = async (p) => {
+    await open(p, "/dashboard/spending");
+    await waitForSpending(p);
+    return cents(await p.locator('[data-slot="card"]', { hasText: "Outgoing, " }).locator("p.text-3xl").filter({ visible: true }).first().textContent());
+  };
+  const spendingBefore = await outgoingNow(page);
+  await shot(page, "t17-spending-before-exclude-1280.png");
+  await outgoingNow(phone);
+  await shot(phone, "t17-spending-before-exclude-390.png");
+  await setFilters(page, 1280, { search: "AGODA" });
+  await showing(page, 1);
+  const shownBefore = cents(await kpi(page, "Shown total"));
+  await page.getByRole("button", { name: "Actions for AGODA.COM" }).click();
+  await page.getByRole("menuitem", { name: "Exclude from totals" }).click();
+  await page.locator("main tbody tr", { hasText: "Excluded" }).waitFor();
+  await shotBoth("t18-excluded-row", async (p, width) => {
+    if (width === 390) await setFilters(p, width, { month: seeded.current });
+    await visible(p.getByText("Excluded", { exact: true })).first().waitFor();
+  });
+  const shownAfter = cents(await kpi(page, "Shown total"));
+  const spendingAfter = await outgoingNow(page);
+  await shot(page, "t19-spending-after-exclude-1280.png");
+  await outgoingNow(phone);
+  await shot(phone, "t19-spending-after-exclude-390.png");
+  check("exclude drops AGODA S$421.90 from the Transactions and Spending totals", spendingBefore - spendingAfter === 42190 && shownBefore - shownAfter === 42190, {
+    spendingBefore,
+    spendingAfter,
+    shownBefore,
+    shownAfter,
+  });
+
+  await setFilters(page, 1280, { search: "GRAB" });
+  const duplicates = () => visible(page.getByText("Possible duplicate", { exact: true })).count();
+  await page.getByText("Possible duplicate", { exact: true }).first().waitFor();
+  const before = await duplicates();
+  await shot(page, "t20-flag-before-dismiss-1280.png");
+  await page.getByRole("button", { name: "Actions for GRAB* RIDES SINGAPORE" }).first().click();
+  await page.getByRole("menuitem", { name: "Dismiss “Possible duplicate” flag" }).click();
+  await page.waitForFunction(() => ![...document.querySelectorAll("main tbody tr")].some((tr) => tr.textContent.includes("Possible duplicate")));
+  await shotBoth("t21-flag-dismissed", async (p, width) => {
+    if (width === 390) await setFilters(p, width, { search: "GRAB" });
+    await showing(p, count({ search: "GRAB" }));
+  });
+  check("dismissed flag is gone at both widths", before === 1 && (await duplicates()) === 0 && (await visible(phone.getByText("Possible duplicate", { exact: true })).count()) === 0);
+
+  // 9. Bulk: select rows, set one category.
+  for (const [p, width, n, category] of [[page, 1280, 3, "Health"], [phone, 390, 2, "Bills"]]) {
+    await setFilters(p, width, { month: seeded.current });
+    const boxes = visible(p.getByRole("checkbox", { name: /^Select (?!all)/ }));
+    for (let i = 0; i < n; i++) await boxes.nth(i).click();
+    await p.getByText(`${n} rows selected`).waitFor();
+    await p.getByLabel("Category for selected rows").selectOption(category);
+    await shot(p, `t22-bulk-selected-${width}.png`);
+    await p.getByRole("button", { name: "Apply" }).click();
+    await p.getByRole("status").getByText(`${n} rows set to ${category}`).waitFor();
+    const set = await visible(p.getByRole("button", { name: new RegExp(`: ${category}$`) })).count();
+    await shot(p, `t23-bulk-applied-${width}.png`);
+    check(`bulk re-categorise at ${width}: ${n} rows now ${category}`, set === n, { set });
+  }
+
+  // 10. Page 2, filtered-empty, privacy eye.
+  await shotBoth("t24-page-2", async (p, width) => {
+    await setFilters(p, width);
+    await visible(p.getByRole("button", { name: "Next", exact: true })).click();
+    await visible(p.getByText(`Showing 21–${outgoing.length} of ${outgoing.length}`, { exact: false })).first().waitFor();
+    await visible(p.getByText("Page 2 of 2")).waitFor();
+    await p.evaluate(() => window.scrollTo(0, 0));
+  });
+  await shotBoth("t25-filtered-empty", async (p, width) => {
+    await setFilters(p, width, { search: "ZZZZ" });
+    await showing(p, 0);
+    check(`filtered-empty at ${width} has no import/upload buttons`, (await p.getByRole("button", { name: /import|upload/i }).count()) === 0);
+  });
+  await shotBoth("t26-privacy-hidden", async (p, width) => {
+    await setFilters(p, width);
+    await p.getByRole("button", { name: "Hide values" }).click();
+    await firstRow(p, width).getByText("S$****").waitFor();
+    check(`amounts hidden at ${width}`, (await visible(p.getByText(/S\$\d/)).count()) === 0);
+  });
+  for (const [p] of pages) await p.getByRole("button", { name: "Show values" }).click();
+
+  // 11. CSV export: the downloaded row count matches the filter.
+  const csv = [];
+  for (const [name, f] of [["all", {}], ["uob-this-month", { month: seeded.current, card: UOB }], ["search-grab", { search: "GRAB" }]]) {
+    await setFilters(page, 1280, f);
+    await showing(page, count(f));
+    const shown = await pagerTotal(page);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+    const file = path.join(evidence, `t27-export-${name}.csv`);
+    await download.saveAs(file);
+    const rows = fs.readFileSync(file, "utf8").trimEnd().split("\r\n").length - 1;
+    csv.push({ filter: f, shown, csvRows: rows, file });
+    check(`CSV export ${name}: ${rows} rows = ${shown} shown`, rows === shown);
+  }
+  fs.writeFileSync(path.join(evidence, "t27-export.json"), JSON.stringify(csv, null, 2) + "\n");
+
+  // 12. Dark mode, then the desktop sidebar and mobile menu with Transactions.
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "dark"));
+  await shotBoth("t28-dark", async (p, width) => {
+    await setFilters(p, width);
+    await p.locator("html.dark").waitFor();
+  });
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "light"));
+  await setFilters(page, 1280);
+  check("desktop sidebar has Spending and Transactions under Statements",
+    (await page.locator('[data-slot="sidebar"]').getByRole("link", { name: "Transactions" }).count()) === 1);
+  await shot(page, "t29-sidebar-1280.png", false);
+  await setFilters(phone, 390);
+  await phone.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  const sheet = phone.locator('[data-mobile="true"]');
+  await sheet.getByText("Transactions", { exact: true }).waitFor();
+  check("mobile menu has Spending and Transactions, no Import",
+    (await sheet.getByText("Spending", { exact: true }).count()) === 1 && (await sheet.getByText("Import").count()) === 0);
+  await shot(phone, "t30-mobile-menu-390.png", false);
+}
+
 async function refused(browser) {
   const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
   await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
@@ -439,7 +758,8 @@ async function refused(browser) {
     else if (mode === "refused") await refused(browser);
     else if (mode === "keys") await keys(browser);
     else if (mode === "spending") await spending(browser);
-    else throw new Error("usage: drive-ui.cjs signed-in|refused|keys|spending [outDir]");
+    else if (mode === "transactions") await transactions(browser);
+    else throw new Error("usage: drive-ui.cjs signed-in|refused|keys|spending|transactions [outDir]");
   } finally {
     await browser.close();
   }
