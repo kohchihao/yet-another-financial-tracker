@@ -30,6 +30,21 @@ export function addMonths(month: string, delta: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
+export const isOutgoing = (row: SpendRow) => !row.excluded && OUTGOING.has(row.kind);
+
+/** Outgoing cents per card for each of `months` (the stacked chart), by transaction month. */
+export function outgoingByCard(rows: SpendRow[], months: string[]) {
+  const points = months.map((month) => ({ month, byCard: {} as Record<string, number> }));
+  const index = new Map(points.map((point) => [point.month, point]));
+  for (const row of rows) {
+    const point = index.get(row.txnDate.slice(0, 7));
+    if (point && isOutgoing(row)) {
+      point.byCard[row.cardId] = (point.byCard[row.cardId] ?? 0) + row.amountCents;
+    }
+  }
+  return points;
+}
+
 // "Outgoing" is purchases, fees and interest that aren't excluded, bucketed
 // by transaction month. Payments, refunds and cashback never count.
 export function spendingSummary(rows: SpendRow[], month: string): SpendingSummary {
@@ -38,7 +53,7 @@ export function spendingSummary(rows: SpendRow[], month: string): SpendingSummar
   const byCard: Record<string, number> = {};
   let feesCents = 0;
   for (const row of rows) {
-    if (row.excluded || !OUTGOING.has(row.kind)) continue;
+    if (!isOutgoing(row)) continue;
     const rowMonth = row.txnDate.slice(0, 7);
     byMonth.set(rowMonth, (byMonth.get(rowMonth) ?? 0) + row.amountCents);
     if (rowMonth !== month) continue;

@@ -56,6 +56,16 @@ Runs only `mcp-snapshot.cjs` (flag must be on). Without a scope it seeds two fix
 
 `keys` runs `drive-ui.cjs keys`: signs in, opens AI access, and shoots the scope picker at 1280 and 390 and the Read only badge after creating a read-only key (`keys-dialog-*.png`).
 
+### Spending page and Settings > Cards
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh spending /tmp/verify-statements/<name>
+```
+
+Empties `cards`, `statements`, `spendRows` and `merchantRules` on the local anonymous deployment (`npx convex import --replace` of an empty file), then runs `drive-ui.cjs spending`: empty Spending and Cards pages; two cards added, refused (bad last 4, duplicate), renamed and reordered through the UI; six months of statements for both cards imported over MCP (with a price rise, an FX fee and a duplicate); then the populated page, flags, chart ranges (12m, 6m and YTD at both widths; each fails unless every stacked area has one point exactly on each month label, raised only in the seeded months), month picker, sidebar, mobile sheet, dark mode and the CSPX dashboard, at 1280 and 390 (`NN-*.png`).
+
+Password sign-in is rate limited per user (5 attempts, then 1 a minute). This step signs in twice; after a few runs in a row, wait a few minutes.
+
 | File in `/tmp/verify-statements/` | What |
 | --- | --- |
 | `01-sign-in-1280.png` | `/sign-in` before signing in. |

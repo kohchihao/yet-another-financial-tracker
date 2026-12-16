@@ -11,8 +11,10 @@
 import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as authErrors from "../authErrors.js";
+import type * as cards from "../cards.js";
 import type * as http from "../http.js";
 import type * as lib_apiKeys from "../lib/apiKeys.js";
+import type * as lib_cards from "../lib/cards.js";
 import type * as lib_transactions from "../lib/transactions.js";
 import type * as mcp from "../mcp.js";
 import type * as prices from "../prices.js";
@@ -30,8 +32,10 @@ declare const fullApi: ApiFromModules<{
   apiKeys: typeof apiKeys;
   auth: typeof auth;
   authErrors: typeof authErrors;
+  cards: typeof cards;
   http: typeof http;
   "lib/apiKeys": typeof lib_apiKeys;
+  "lib/cards": typeof lib_cards;
   "lib/transactions": typeof lib_transactions;
   mcp: typeof mcp;
   prices: typeof prices;

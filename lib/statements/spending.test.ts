@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { spendingSummary, type SpendRow } from "./spending";
+import { outgoingByCard, spendingSummary, type SpendRow } from "./spending";
 
 function row(txnDate: string, amountCents: number, overrides: Partial<SpendRow> = {}): SpendRow {
   return { txnDate, cardId: "uob", category: "Dining", kind: "purchase", amountCents, excluded: false, ...overrides };
@@ -46,4 +46,12 @@ test("previous month crosses the year and empty months are zero", () => {
     twelveMonthAvgCents: null,
     byCategory: {},
   });
+});
+
+test("outgoingByCard sums outgoing per card for each month, empty months included", () => {
+  expect(outgoingByCard(rows, ["2026-10", "2026-11", "2026-12"])).toEqual([
+    { month: "2026-10", byCard: {} },
+    { month: "2026-11", byCard: { uob: 5000 } },
+    { month: "2026-12", byCard: { uob: 1210, citi: 3148 } },
+  ]);
 });

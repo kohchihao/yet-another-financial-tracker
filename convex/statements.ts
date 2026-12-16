@@ -1,5 +1,7 @@
+import { getAuthUserId } from "@convex-dev/auth/server";
 import { zodToConvex } from "convex-helpers/server/zod4";
 import { v } from "convex/values";
+import { todayInAppTimeZone } from "../lib/mcp/dates";
 import { deriveFlags, type FlagRow } from "../lib/statements/flags";
 import {
   CATEGORIES,
@@ -8,12 +10,20 @@ import {
   type Flag,
   type StatementInput,
 } from "../lib/statements/schema";
-import { addMonths, spendingSummary } from "../lib/statements/spending";
+import { addMonths, isOutgoing, outgoingByCard, spendingSummary } from "../lib/statements/spending";
 import { validateStatement, type ParsedRow } from "../lib/statements/validate";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import { userCards } from "./lib/cards";
 
-// Statement import, replace and reads for the MCP tools (lib/mcp/server.ts).
+// Statement import, replace and reads for the MCP tools (lib/mcp/server.ts),
+// plus the signed-in Spending page query (spendingDashboard).
 // Every write check runs before the first write, so a failure returns
 // { ok: false, error } and writes nothing. Rows keep the category the agent
 // sent; the agent applies merchant rules itself (list_categories returns them).
@@ -39,14 +49,6 @@ function check(payload: StatementInput) {
   return validateStatement(parsed.data);
 }
 
-async function userCards(ctx: QueryCtx, userId: Id<"users">) {
-  const cards = await ctx.db
-    .query("cards")
-    .withIndex("by_userId_and_issuer_and_last4", (q) => q.eq("userId", userId))
-    .collect();
-  return cards.sort((a, b) => a.sortOrder - b.sortOrder);
-}
-
 async function findCard(ctx: QueryCtx, userId: Id<"users">, card: StatementInput["card"]) {
   const found = await ctx.db
     .query("cards")
@@ -62,7 +64,7 @@ async function findCard(ctx: QueryCtx, userId: Id<"users">, card: StatementInput
   } as const;
 }
 
-function findStatement(ctx: MutationCtx, userId: Id<"users">, cardId: Id<"cards">, month: string) {
+function findStatement(ctx: QueryCtx, userId: Id<"users">, cardId: Id<"cards">, month: string) {
   return ctx.db
     .query("statements")
     .withIndex("by_userId_and_cardId_and_statementMonth", (q) =>
@@ -332,5 +334,56 @@ export const listSpendRows = internalQuery({
       })),
       nextCursor: offset + ROWS_PAGE_SIZE < matches.length ? String(offset + ROWS_PAGE_SIZE) : null,
     } as const;
+  },
+});
+
+/**
+ * Everything the Spending page shows for one month (default: the latest month
+ * with rows), for the signed-in user. Null when signed out.
+ */
+export const spendingDashboard = query({
+  args: { month: v.optional(vMonth) },
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const flagged = await rowsWithFlags(ctx, userId);
+    const rows = flagged.map(({ row }) => row);
+    const cards = await userCards(ctx, userId);
+    const withData = [...new Set(rows.map((row) => row.txnDate.slice(0, 7)))].sort().reverse();
+    const month = args.month ?? withData[0] ?? todayInAppTimeZone().slice(0, 7);
+    const summary = spendingSummary(rows, month);
+    const [topCategory, topCategoryCents] =
+      Object.entries(summary.byCategory).sort(([, a], [, b]) => b - a)[0] ?? [];
+    const monthRows = flagged
+      .filter(({ row }) => row.txnDate.startsWith(month) && isOutgoing(row))
+      .reverse();
+    const imported = await Promise.all(
+      cards.map((card) => findStatement(ctx, userId, card._id, month)),
+    );
+    const cardInfo = new Map(cards.map((card) => [card._id as string, card]));
+    return {
+      ...summary,
+      months: [...new Set([month, ...withData])].sort().reverse(),
+      hasStatements: rows.length > 0,
+      topCategory: topCategory ? { category: topCategory, cents: topCategoryCents! } : null,
+      flaggedCount: monthRows.filter(({ flags }) => flags.length > 0).length,
+      statementsImported: imported.filter(Boolean).length,
+      cardCount: cards.length,
+      chart: {
+        cards: cards.map(({ _id, label, last4 }) => ({ id: _id, label, last4 })),
+        points: outgoingByCard(rows, Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11))),
+      },
+      rows: monthRows.map(({ row, flags }) => ({
+        id: row._id,
+        txnDate: row.txnDate,
+        description: row.description,
+        category: row.category,
+        kind: row.kind,
+        amountCents: row.amountCents,
+        foreign: row.foreign,
+        card: { label: cardInfo.get(row.cardId)?.label ?? "", last4: cardInfo.get(row.cardId)?.last4 ?? "" },
+        flags,
+      })),
+    };
   },
 });
