@@ -12,8 +12,6 @@ const app = defineApp({
     ALLOWED_GITHUB_LOGIN: v.string(),
     // Local verification only. Unset in every cloud deployment.
     TEST_SIGNIN_ENABLED: v.optional(v.string()),
-    // "1" only on the deployment behind Vercel PR previews. Unset in prod.
-    ALLOW_VERCEL_PREVIEW_ORIGINS: v.optional(v.string()),
   },
 });
 
