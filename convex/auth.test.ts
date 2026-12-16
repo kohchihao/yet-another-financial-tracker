@@ -43,6 +43,10 @@ const LOOKALIKES = [
   "https://fin-koh_x-marcus-kohs-projects.vercel.app",
   "https://xfin-koh-a-marcus-kohs-projects.vercel.app",
   "https://evil.com/https://fin-koh-a-marcus-kohs-projects.vercel.app",
+  "https://fin-koh-abc123def-x-marcus-kohs-projects.vercel.app",
+  "https://fin-koh-abc123de-marcus-kohs-projects.vercel.app",
+  "https://fin-koh-abc123defg-marcus-kohs-projects.vercel.app",
+  "https://fin-koh-git-marcus-kohs-projects.vercel.app",
   "not a url",
 ];
 
