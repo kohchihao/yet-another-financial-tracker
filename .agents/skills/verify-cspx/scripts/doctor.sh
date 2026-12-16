@@ -55,9 +55,9 @@ esac
 
 signin=$(curl -fsS --max-time 15 "$ORIGIN/sign-in")
 case "$signin" in
-  *"CSPX Tracker"*"Sign in with GitHub"*) ;;
+  *"Qian Inc."*"Sign in with GitHub"*) ;;
   *)
-    echo "FAIL doctor: $ORIGIN/sign-in did not contain CSPX Tracker and Sign in with GitHub" >&2
+    echo "FAIL doctor: $ORIGIN/sign-in did not contain Qian Inc. and Sign in with GitHub" >&2
     exit 1
     ;;
 esac
@@ -70,7 +70,7 @@ NEXT_PUBLIC_CONVEX_URL=$convex_url
 NEXT_PUBLIC_CONVEX_SITE_URL=$site_url
 instance_name=$instance
 convex_root=$(printf '%s' "$running" | head -n 1)
-sign_in=CSPX Tracker / Sign in with GitHub
+sign_in=Qian Inc. / Sign in with GitHub
 CONVEX_DEPLOY_KEY=unset
 EOF
 cat "$EVIDENCE/doctor.txt"

@@ -74,7 +74,7 @@ It passes only when all of these are true:
 - `.env.local` has `CONVEX_DEPLOYMENT=anonymous:<name>`, `NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210`, and `NEXT_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211`.
 - `curl -fsS http://127.0.0.1:3210/instance_name` prints that same `<name>`.
 - `curl -fsS http://127.0.0.1:3210/` starts with `This Convex deployment is running.`
-- `curl -fsS http://localhost:3000/sign-in` contains `CSPX Tracker` and `Sign in with GitHub`.
+- `curl -fsS http://localhost:3000/sign-in` contains `Qian Inc.` and `Sign in with GitHub`.
 
 A passing run prints `PASS doctor` and writes the same text to `$VERIFY_CSPX_EVIDENCE/doctor.txt` (default `/tmp/verify-cspx-evidence/doctor.txt`).
 

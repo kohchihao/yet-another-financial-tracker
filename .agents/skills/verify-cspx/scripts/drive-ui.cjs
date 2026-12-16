@@ -65,14 +65,14 @@ function isGithubAuthorizeHandoff(urlString) {
 
     const finalUrl = page.url();
     const hops = await redirectHops(response);
-    const brand = await page.getByText("CSPX Tracker", { exact: true }).count();
+    const qian = await page.getByText("Qian Inc.", { exact: true }).count();
     const welcome = await page.getByText("Welcome back", { exact: true }).count();
     const planning = await page.getByText("Sign in to start planning", { exact: true }).count();
     const has307 = hops.some(
       (hop) => hop.status === 307 && hop.url === `${origin}/dashboard`,
     );
     const onSignIn = finalUrl === `${origin}/sign-in`;
-    const signedOutPass = Boolean(has307 && onSignIn && brand && welcome && planning);
+    const signedOutPass = Boolean(has307 && onSignIn && qian && welcome && planning);
 
     await page.screenshot({
       path: path.join(evidence, "dashboard-redirect-sign-in.png"),
@@ -82,7 +82,7 @@ function isGithubAuthorizeHandoff(urlString) {
       pass: signedOutPass,
       finalUrl,
       hops,
-      markers: { brand, welcome, planning },
+      markers: { qian, welcome, planning },
     };
     writeJson("signed-out.json", signedOut);
     console.log(signedOutPass ? "PASS signed-out-dashboard" : "FAIL signed-out-dashboard");

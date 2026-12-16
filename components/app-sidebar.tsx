@@ -44,7 +44,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <TrendingUp className="size-4!" />
               </div>
-              <span className="text-base font-semibold">CSPX Tracker</span>
+              <span className="text-base font-semibold">Qian Inc.</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
