@@ -24,10 +24,8 @@ const github = setupGithub(auth, {
 });
 export const { completeSignInWithGithub } = github;
 
-const VERCEL_PREVIEW_ORIGINS = [
-  /^https:\/\/fin-koh-[a-z0-9]{9}-marcus-kohs-projects\.vercel\.app$/,
-  /^https:\/\/fin-koh-git-[a-z0-9-]+-marcus-kohs-projects\.vercel\.app$/,
-];
+const VERCEL_PREVIEW_ORIGIN =
+  /^https:\/\/fin-koh-[a-z0-9-]+-marcus-kohs-projects\.vercel\.app$/;
 
 function vercelPreviewOrigin(redirectTo: string) {
   if (env.ALLOW_VERCEL_PREVIEW_ORIGINS !== "1") return null;
@@ -38,9 +36,7 @@ function vercelPreviewOrigin(redirectTo: string) {
     return null;
   }
   if (url.username !== "" || url.password !== "") return null;
-  return VERCEL_PREVIEW_ORIGINS.some((origin) => origin.test(url.origin))
-    ? url.origin
-    : null;
+  return VERCEL_PREVIEW_ORIGIN.test(url.origin) ? url.origin : null;
 }
 
 type StartSignInResult = { redirect: string; state: string };
