@@ -29,7 +29,7 @@ describe("parsing and mapping", () => {
   test("category mapping onto the fixed list; unmapped -> Other", () => {
     expect(mapCategory("Online/Subscriptions")).toBe("Subscriptions");
     expect(mapCategory("Utilities/Telco")).toBe("Bills");
-    expect(mapCategory("Insurance")).toBe("Bills");
+    expect(mapCategory("Insurance")).toBe("Insurance");
     expect(mapCategory("Payment/Credit")).toBe("Other");
     expect(mapCategory("Dining")).toBe("Dining");
     expect(mapCategory("Health")).toBe("Health");
@@ -90,7 +90,7 @@ describe("planBackfill", () => {
     expect(rows[7]).toMatchObject({ kind: "refund", category: "Fees", amount: "-25.00" });
     expect(rows[10]).toMatchObject({ category: "Other" });
     expect(plan.feeReversals).toBe(1);
-    expect(plan.categories["Insurance"]).toEqual({ mappedTo: "Bills", rows: 1 });
+    expect(plan.categories["Insurance"]).toEqual({ mappedTo: "Insurance", rows: 1 });
     expect(plan.categories["Pets"]).toEqual({ mappedTo: "Other", rows: 1 });
     expect(plan.types["Fee"]).toEqual({ mappedTo: "fee", rows: 2 });
   });

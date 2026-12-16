@@ -40,7 +40,7 @@ export const CATEGORY_MAP: Record<string, Category> = {
   Other: "Other",
   "Online/Subscriptions": "Subscriptions",
   "Utilities/Telco": "Bills",
-  Insurance: "Bills", // a recurring premium, not a medical cost
+  Insurance: "Insurance",
   "Payment/Credit": "Other", // card payments and credits; they are not spending
 };
 

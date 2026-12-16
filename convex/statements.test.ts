@@ -234,7 +234,7 @@ test("listCards sorts by sortOrder; listCategories returns the fixed list and ru
     ],
   });
   const categories = await t.query(internal.statements.listCategories, { userId });
-  expect(categories.categories).toHaveLength(11);
+  expect(categories.categories).toHaveLength(12);
   expect(categories.merchantRules).toEqual([{ merchantKey: "GRAB RIDES SINGAPORE", category: "Transport" }]);
 });
 

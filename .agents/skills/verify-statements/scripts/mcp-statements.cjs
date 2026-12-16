@@ -93,7 +93,7 @@ async function connect(key) {
   save("list_cards", cards);
   check("list_cards", cards.cards.some((c) => c.last4 === CARD.last4), cards.cards);
   const categories = save("list_categories", await call("list_categories"));
-  check("list_categories", categories.categories?.length === 11, { categories: categories.categories?.length, merchantRules: categories.merchantRules?.length });
+  check("list_categories", categories.categories?.length === 12, { categories: categories.categories?.length, merchantRules: categories.merchantRules?.length });
 
   const statements = save("list_statements-before", await call("list_statements"));
   const uob = statements.cards.find((c) => c.last4 === CARD.last4);
