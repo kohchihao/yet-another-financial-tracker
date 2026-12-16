@@ -17,6 +17,7 @@ export const { startSignInWithGithub, completeSignInWithGithub } = setupGithub(
       "http://localhost:3000",
       "https://fin-koh.vercel.app",
       "https://stonks.kohchihao.com",
+      "https://fin-koh-git-feat-spending-v2-marcus-kohs-projects.vercel.app",
     ],
   },
 ).attachUserCallbacks({
