@@ -32,7 +32,7 @@ This is the only script that sets `TEST_SIGNIN_ENABLED`. Don't pipe its output i
 Installs `playwright` and `@modelcontextprotocol/client@2.4.0` under `/tmp/verify-statements-node` (not the repo), runs verify-cspx's doctor, then:
 
 1. `drive-ui.cjs signed-in`: Google Chrome (`channel: "chrome"`) signs in by POSTing the sign-in mutation to the app's own `/auth/signin` proxy, so the session lands in the httpOnly cookie as it does for GitHub. It fails unless `/dashboard` stays on `/dashboard` with the `CSPX Tracker` header and the `Transactions` heading, at both widths.
-2. `mcp-client.cjs`: signs in directly against Convex, creates an API key for the fake user, connects the official MCP SDK client to `/api/mcp`, expects exactly the four CSPX tools, and calls `list_transactions`.
+2. `mcp-client.cjs`: signs in directly against Convex, creates an API key for the fake user, connects the official MCP SDK client to `/api/mcp`, expects exactly the eleven tools (four CSPX, seven statement), and calls `list_transactions`.
 3. Removes `TEST_SIGNIN_ENABLED`, then `drive-ui.cjs refused`: the same sign-in must return the `ConvexError` "Unauthorized: this application is private." and `/dashboard` must land on `/sign-in`.
 
 Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
