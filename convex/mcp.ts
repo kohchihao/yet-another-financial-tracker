@@ -1,14 +1,11 @@
 /**
- * Functions backing the MCP endpoint (app/api/mcp/route.ts).
+ * Functions backing the MCP endpoint (convex/http.ts).
  *
- * MCP clients have no Convex Auth session, so these functions authenticate
- * with a personal API key instead (see convex/apiKeys.ts). The key is passed
- * as an argument by the Next.js route and resolved to a user server-side —
- * no user identifier is ever accepted from the caller.
+ * Internal only: the HTTP action resolves the bearer key to a user and passes
+ * that user's id. Clients can't call these.
  */
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { requireApiKeyUser } from "./lib/apiKeys";
+import { internalMutation, internalQuery } from "./_generated/server";
 import {
   assertValidTradeInput,
   deriveTradeFields,
@@ -50,9 +47,9 @@ function toPublicTransaction(t: Doc<"transactions">) {
  * (same date, price, units and fee) recorded in the last minute — agents
  * sometimes retry a tool call after a timeout.
  */
-export const addPurchase = mutation({
+export const addPurchase = internalMutation({
   args: {
-    apiKey: v.string(),
+    userId: v.id("users"),
     date: v.string(),
     priceUSD: v.number(),
     units: v.number(),
@@ -60,7 +57,7 @@ export const addPurchase = mutation({
     allowDuplicate: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const { userId } = await requireApiKeyUser(ctx, args.apiKey);
+    const { userId } = args;
     const trade = {
       date: args.date,
       priceUSD: args.priceUSD,
@@ -109,20 +106,19 @@ export const addPurchase = mutation({
  * Lists the key owner's transactions (BUYs and SELLs), latest first.
  * `sinceDate` (YYYY-MM-DD, inclusive) limits the range.
  */
-export const listTransactions = query({
+export const listTransactions = internalQuery({
   args: {
-    apiKey: v.string(),
+    userId: v.id("users"),
     sinceDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const { userId } = await requireApiKeyUser(ctx, args.apiKey);
     if (
       args.sinceDate !== undefined &&
       !/^\d{4}-\d{2}-\d{2}$/.test(args.sinceDate)
     ) {
       throw new ConvexError(`Invalid sinceDate "${args.sinceDate}". Expected YYYY-MM-DD.`);
     }
-    const rows = await listUserTransactions(ctx, userId, args.sinceDate);
+    const rows = await listUserTransactions(ctx, args.userId, args.sinceDate);
     return rows.map(toPublicTransaction);
   },
 });
@@ -131,13 +127,12 @@ export const listTransactions = query({
  * Net position totals for the key owner — the same figures the dashboard
  * summary uses (see `summarisePortfolio`).
  */
-export const getPortfolioSummary = query({
-  args: { apiKey: v.string() },
+export const getPortfolioSummary = internalQuery({
+  args: { userId: v.id("users") },
   handler: async (ctx, args) => {
-    const { userId } = await requireApiKeyUser(ctx, args.apiKey);
     const rows = await ctx.db
       .query("transactions")
-      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
       .collect();
     return summarisePortfolio(rows);
   },

@@ -1,8 +1,16 @@
 "use node";
 
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import YahooFinance from "yahoo-finance2";
+
+async function quoteCspx() {
+  const quote = await new YahooFinance().quote("CSPX.L");
+  if (!quote.regularMarketPrice) {
+    throw new Error("Failed to fetch CSPX price from Yahoo Finance");
+  }
+  return { priceUSD: quote.regularMarketPrice, currency: quote.currency ?? "USD" };
+}
 
 export const fetchCspxPrice = action({
   args: {},
@@ -12,18 +20,12 @@ export const fetchCspxPrice = action({
       ctx as unknown as Parameters<typeof getAuthUserId>[0],
     );
     if (!userId) throw new Error("Unauthenticated");
-
-    const yf = new YahooFinance();
-    const quote = await yf.quote("CSPX.L");
-
-    if (!quote.regularMarketPrice) {
-      throw new Error("Failed to fetch CSPX price from Yahoo Finance");
-    }
-
-    return {
-      priceUSD: quote.regularMarketPrice,
-      currency: quote.currency ?? "USD",
-      fetchedAt: Date.now(),
-    };
+    return { ...(await quoteCspx()), fetchedAt: Date.now() };
   },
+});
+
+/** Live CSPX.L price for the MCP HTTP action, which has no Convex Auth session. */
+export const cspxPrice = internalAction({
+  args: {},
+  handler: async (): Promise<number> => (await quoteCspx()).priceUSD,
 });

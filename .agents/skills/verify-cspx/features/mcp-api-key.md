@@ -12,7 +12,7 @@ Both 401 bodies are exactly:
 {"error":"invalid_token","error_description":"No authorization provided"}
 ```
 
-`app/api/mcp/route.ts` wraps the handler in `withMcpAuth(..., { required: true })`. `verifyToken` returns `undefined` when the header is missing, when `NEXT_PUBLIC_CONVEX_URL` is missing, or when `api.apiKeys.verifyApiKey` returns null. `verifyApiKey` catches unknown, malformed, and revoked keys and returns null instead of throwing, so the HTTP answer is the same 401 for "no key" and "bad key".
+`app/api/mcp/route.ts` forwards to the Convex HTTP action `/mcp` (`convex/http.ts`, port 3211 locally). It answers 401 unless the header is exactly `Bearer yaft_…` and the internal `apiKeys.authenticate` finds an unrevoked key for its hash, so the HTTP answer is the same 401 for "no key" and "bad key".
 
 ## How to get to it (user POV)
 
@@ -66,14 +66,14 @@ npx convex run apiKeys:createApiKey '{"name":"verify-cspx"}' \
   --identity "{\"subject\":\"${session_id}\"}"
 ```
 
-The result is `{ "key": "yaft_…", "prefix": "yaft_…" }`. `storeApiKey` sees the same identity, resolves the same user, and stores the hash. `verifyApiKey` then finds the hash. This does not need an app or `convex/` code change, and it does not set a deploy key.
+The result is `{ "key": "yaft_…", "prefix": "yaft_…" }`. `storeApiKey` sees the same identity, resolves the same user, and stores the hash. `apiKeys.authenticate` then finds the hash. This does not need an app or `convex/` code change, and it does not set a deploy key.
 
 Do not pass `--prod`. Keep the raw key in `$VERIFY_CSPX_EVIDENCE/api-key.json` (mode 600). `mcp-key-meta.txt` stores the user id and the prefix only.
 
 ## Gotchas
 
 - `--max-time 20` is required. A successful initialize is a server-sent event, and without a deadline curl can sit on the open stream.
-- `Accept` must include `application/json` and `text/event-stream`. That is what `mcp-handler` expects for Streamable HTTP.
-- A key that does not start with `yaft_` is also a 401 (the prefix check throws, `verifyApiKey` returns null). The bad-key check uses a `yaft_` prefix so it reaches the hash lookup.
+- `Accept` must include `application/json` and `text/event-stream`. That is what the MCP SDK's Streamable HTTP transport expects.
+- A key that does not start with `yaft_` is also a 401, before any lookup. The bad-key check uses a `yaft_` prefix so it reaches the hash lookup.
 - The raw key is shown once. Do not commit `api-key.json`, and do not paste the key into the skill or a pull request.
 - This check applies on auth v2. It does not need `AUTH_GITHUB_CLIENT_ID`, a browser session, or a new Convex function.

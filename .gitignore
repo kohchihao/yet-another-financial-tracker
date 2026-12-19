@@ -12,6 +12,13 @@
 
 # testing
 /coverage
+test-results/
+playwright-report/
+
+# local verification evidence (screenshots live in /tmp/verify-statements)
+/verify-statements/
+*-evidence/
+/screenshots/
 
 # next.js
 /.next/

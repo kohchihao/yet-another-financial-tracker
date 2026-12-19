@@ -2,7 +2,10 @@
 
 import * as React from "react"
 import { useQuery } from "convex/react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
+import { NAV_GROUPS } from "@/components/nav-items"
 import { NavUser } from "@/components/nav-user"
 import {
   Sidebar,
@@ -10,15 +13,19 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
-import { TrendingUp, BarChart2 } from "lucide-react"
+import { TrendingUp } from "lucide-react"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const viewer = useQuery(api.users.viewer)
+  const pathname = usePathname()
+  const { setOpenMobile } = useSidebar()
 
   const user = {
     name: viewer?.name ?? "User",
@@ -43,21 +50,27 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="CSPX Tracker"
-                  render={<a href="/dashboard" />}
-                >
-                  <BarChart2 />
-                  <span>CSPX Tracker</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {NAV_GROUPS.map((group) => (
+          <SidebarGroup key={group.label ?? "main"}>
+            {group.label && <SidebarGroupLabel>{group.label}</SidebarGroupLabel>}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      tooltip={item.title}
+                      isActive={pathname === item.href}
+                      render={<Link href={item.href} onClick={() => setOpenMobile(false)} />}
+                    >
+                      <item.icon />
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

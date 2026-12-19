@@ -11,10 +11,15 @@
 import type * as apiKeys from "../apiKeys.js";
 import type * as auth from "../auth.js";
 import type * as authErrors from "../authErrors.js";
+import type * as cards from "../cards.js";
+import type * as http from "../http.js";
 import type * as lib_apiKeys from "../lib/apiKeys.js";
+import type * as lib_cards from "../lib/cards.js";
+import type * as lib_session from "../lib/session.js";
 import type * as lib_transactions from "../lib/transactions.js";
 import type * as mcp from "../mcp.js";
 import type * as prices from "../prices.js";
+import type * as statements from "../statements.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
 
@@ -28,10 +33,15 @@ declare const fullApi: ApiFromModules<{
   apiKeys: typeof apiKeys;
   auth: typeof auth;
   authErrors: typeof authErrors;
+  cards: typeof cards;
+  http: typeof http;
   "lib/apiKeys": typeof lib_apiKeys;
+  "lib/cards": typeof lib_cards;
+  "lib/session": typeof lib_session;
   "lib/transactions": typeof lib_transactions;
   mcp: typeof mcp;
   prices: typeof prices;
+  statements: typeof statements;
   transactions: typeof transactions;
   users: typeof users;
 }>;
@@ -64,5 +74,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
+  authUsername: import("@convex-dev/auth/components/username/_generated/component.js").ComponentApi<"authUsername">;
   authGithub: import("@convex-dev/auth/components/github/_generated/component.js").ComponentApi<"authGithub">;
 };

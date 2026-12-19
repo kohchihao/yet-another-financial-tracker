@@ -107,6 +107,14 @@ test("createApiKey returns a key for a v2 session and rejects a signed-out calle
   });
   expect(stored?.name).toBe("cli");
   expect(stored?.userId).toBe(userId);
+  expect(stored?.scope).toBe("write");
+
+  await authed.action(api.apiKeys.createApiKey, { name: "reader", scope: "read" });
+  const listed = await authed.query(api.apiKeys.listApiKeys, {});
+  expect(listed.map((k) => [k.name, k.scope])).toEqual([
+    ["reader", "read"],
+    ["cli", "write"],
+  ]);
 });
 
 test("fetchCspxPrice auth gate allows a v2 session and rejects a signed-out caller", async () => {
