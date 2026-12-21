@@ -1,0 +1,104 @@
+# Feature map
+
+Reference map of every feature in CSPX Tracker to its routes, UI components, hooks, pure helpers, Convex functions, MCP tools, tests, and local verification skills.
+
+## Quick index
+
+| Feature | Routes | Convex modules | Hooks and lib | Tests | Verification skill |
+| --- | --- | --- | --- | --- | --- |
+| Authentication and session proxy | `/sign-in`, `/auth/signin`, `/auth/signout`, `/auth/refresh`, `proxy.ts` | `convex/auth.ts`, `convex/users.ts`, `convex/authErrors.ts`, `convex/lib/session.ts` | `lib/convexAuth.tsx`, `lib/serverAuth.ts`, `lib/githubSignInError.ts` | `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `lib/githubSignInError.test.ts` | `.agents/skills/verify-cspx/` |
+| CSPX portfolio dashboard and trades | `/dashboard` | `convex/transactions.ts`, `convex/prices.ts`, `convex/lib/transactions.ts` | `hooks/useMetrics.ts`, `hooks/usePrice.ts`, `lib/calculations.ts`, `lib/fifo.ts`, `lib/csv.ts` | `convex/authActions.test.ts` | `.agents/skills/verify-statements/` |
+| Credit card settings | `/dashboard/settings/cards` | `convex/cards.ts`, `convex/lib/cards.ts` | `hooks/useCardsViewModel.ts`, `lib/statements/schema.ts` | `convex/cards.test.ts` | `.agents/skills/verify-statements/` |
+| Statement spending dashboard | `/dashboard/spending` | `convex/statements.ts` (`spendingDashboard`) | `hooks/useSpendingViewModel.ts`, `lib/statements/spending.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts`, `lib/statements/money.ts` | `convex/statements.test.ts`, `lib/statements/spending.test.ts`, `lib/statements/flags.test.ts`, `lib/statements/format.test.ts`, `lib/statements/money.test.ts` | `.agents/skills/verify-statements/` (`drive.sh spending`) |
+| Statement transactions and export | `/dashboard/transactions` | `convex/statements.ts` (`transactions`, `exportTransactions`, `setCategory`, `setExcluded`, `dismissFlag`) | `hooks/useTransactionsViewModel.ts`, `lib/statements/csv.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts` | `convex/statements.test.ts` | `.agents/skills/verify-statements/` (`drive.sh transactions`) |
+| MCP server and API keys | `/api/mcp`, Convex `/mcp` | `convex/http.ts`, `convex/apiKeys.ts`, `convex/mcp.ts`, `convex/statements.ts`, `convex/lib/apiKeys.ts` | `lib/mcp/server.ts`, `lib/mcp/statements.ts`, `lib/mcp/dates.ts`, `lib/statements/validate.ts`, `lib/statements/schema.ts` | `convex/mcp.test.ts`, `convex/statements.test.ts`, `lib/statements/validate.test.ts` | `.agents/skills/verify-cspx/`, `.agents/skills/verify-statements/` (`drive.sh snapshot`, `drive.sh statements`, `drive.sh keys`) |
+| App shell, navigation, and privacy mode | `app/(main)/layout.tsx` | `convex/users.ts` (`viewer`) | `context/PrivacyContext.tsx`, `hooks/use-mobile.ts`, `components/nav-items.ts` | None | `.agents/skills/verify-statements/` |
+| Sheet backfill script | CLI only (`scripts/backfill-sheet.ts`) | `convex/statements.ts` (`importStatement`) | `lib/statements/sheet.ts`, `lib/statements/sheet.fixture.ts` | `convex/sheetBackfill.test.ts`, `lib/statements/sheet.test.ts` | None |
+
+## 1. Authentication and session proxy
+
+Single-user GitHub OAuth via `@convex-dev/auth` v2, restricted to `ALLOWED_GITHUB_LOGIN`. Sessions last 5 days and are stored in httpOnly cookies via Next.js route handlers.
+
+- **Routes and middleware:** `proxy.ts`, `app/sign-in/page.tsx`, `app/auth/signin/route.ts`, `app/auth/signout/route.ts`, `app/auth/refresh/route.ts`
+- **UI:** `components/login-form.tsx`, `components/auth/SignInButton.tsx`, `components/providers.tsx`
+- **Lib:** `lib/convexAuth.tsx`, `lib/serverAuth.ts`, `lib/githubSignInError.ts`
+- **Convex:** `convex/auth.ts` (`signOut`, `refreshSession`, `isAuthenticated`, `startSignInWithGithub`, `completeSignInWithGithub`, `signInWithUsernamePassword`), `convex/users.ts` (`viewer`, `createUser`, `onSignIn`, `createTestUser`, `onTestSignIn`, `seedTestUser`), `convex/authErrors.ts`, `convex/lib/session.ts` (`requireUser`), `convex/auth.config.ts`, `convex/convex.config.ts`
+- **Tables:** `users`
+- **Tests:** `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `lib/githubSignInError.test.ts`
+- **Verification:** `.agents/skills/verify-cspx/` (signed-out redirect, GitHub authorize redirect, `POST /auth/refresh`) and `.agents/skills/verify-statements/` (local `TEST_SIGNIN_ENABLED=1` sign-in and flag-off refusal)
+
+## 2. CSPX portfolio dashboard and trades
+
+Tracks IBKR `CSPX` buy and sell trades in USD, live `CSPX.L` price from Yahoo Finance, FIFO cost basis, portfolio return metrics, and CSV import and export.
+
+- **Route:** `app/(main)/dashboard/page.tsx`
+- **UI:** `components/dashboard/DashboardShell.tsx`, `components/dashboard/PriceCard.tsx`, `components/dashboard/PrimaryMetricsCard.tsx`, `components/dashboard/SecondaryMetricsGrid.tsx`, `components/dashboard/SummaryMetric.tsx`, `components/transactions/TransactionTable.tsx`, `components/transactions/TransactionRow.tsx`, `components/transactions/AddTransactionSheet.tsx`, `components/transactions/DeleteConfirmDialog.tsx`, `components/csv/ImportDialog.tsx`, `components/csv/ExportButton.tsx`
+- **Hooks and lib:** `hooks/useMetrics.ts`, `hooks/usePrice.ts`, `lib/calculations.ts`, `lib/fifo.ts`, `lib/csv.ts`
+- **Convex:** `convex/transactions.ts` (`listTransactions`, `getPortfolioSummary`, `addBuyTransaction`, `addSellTransaction`, `deleteTransaction`, `importTransactions`), `convex/prices.ts` (`fetchCspxPrice`, `cspxPrice`), `convex/lib/transactions.ts` (`deriveTradeFields`, `assertValidTradeInput`, `insertTrade`, `summarisePortfolio`, `listUserTransactions`)
+- **Tables:** `transactions`
+- **Tests:** `convex/authActions.test.ts` (price action auth gate). `lib/calculations.ts`, `lib/fifo.ts`, and `lib/csv.ts` have no unit tests yet.
+- **Verification:** `.agents/skills/verify-statements/` (`drive.sh` and `drive.sh spending`)
+
+## 3. Credit card settings
+
+Owner-managed list of credit cards (issuer, product, last 4 digits, label, display order). Statements can only be imported for cards registered here. Cards cannot be deleted.
+
+- **Route:** `app/(main)/dashboard/settings/cards/page.tsx`
+- **UI:** `components/statements/CardsSettings.tsx`
+- **Hooks and lib:** `hooks/useCardsViewModel.ts`, `lib/statements/schema.ts`
+- **Convex:** `convex/cards.ts` (`listCards`, `addCard`, `renameCard`, `moveCard`), `convex/lib/cards.ts` (`userCards`)
+- **Tables:** `cards`
+- **Tests:** `convex/cards.test.ts`
+- **Verification:** `.agents/skills/verify-statements/` (`drive.sh spending`)
+
+## 4. Statement spending dashboard
+
+Monthly credit card spending overview in SGD. Includes outgoing totals, month-over-month delta, 12-month average, stacked area trend chart (`12m`, `6m`, `YTD`), category and card breakdowns, fee totals, and flagged row summaries.
+
+- **Route:** `app/(main)/dashboard/spending/page.tsx`
+- **UI:** `components/statements/SpendingPage.tsx`, `components/statements/FlagPill.tsx`
+- **Hooks and lib:** `hooks/useSpendingViewModel.ts`, `lib/statements/spending.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts`, `lib/statements/money.ts`, `lib/statements/schema.ts`
+- **Convex:** `convex/statements.ts` (`spendingDashboard`)
+- **Tables:** `cards`, `statements`, `spendRows`
+- **Tests:** `convex/statements.test.ts`, `lib/statements/spending.test.ts`, `lib/statements/flags.test.ts`, `lib/statements/format.test.ts`, `lib/statements/money.test.ts`
+- **Verification:** `.agents/skills/verify-statements/` (`drive.sh spending`)
+
+## 5. Statement transactions and CSV export
+
+Paginated list (20 rows per page) of imported credit card statement rows with filtering, sorting, inline category editing, optional merchant rule creation, row exclusion, flag dismissal, bulk re-categorisation, and filtered CSV export.
+
+- **Route:** `app/(main)/dashboard/transactions/page.tsx`
+- **UI:** `components/statements/TransactionsPage.tsx`, `components/statements/FlagPill.tsx`
+- **Hooks and lib:** `hooks/useTransactionsViewModel.ts`, `lib/statements/csv.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts`, `lib/statements/money.ts`
+- **Convex:** `convex/statements.ts` (`transactions`, `exportTransactions`, `setCategory`, `setExcluded`, `dismissFlag`)
+- **Tables:** `cards`, `statements`, `spendRows`, `merchantRules`
+- **Tests:** `convex/statements.test.ts`
+- **Verification:** `.agents/skills/verify-statements/` (`drive.sh transactions`)
+
+## 6. MCP server and API keys
+
+Stateless Streamable HTTP MCP server exposing 11 tools (4 CSPX, 7 statement) and the `process_statements` prompt. Clients authenticate with scoped personal API keys (`read` or `write`) managed in the dashboard's **AI access** dialog.
+
+- **Routes:** `app/api/mcp/route.ts` (proxy to Convex), `convex/http.ts` (`/mcp` HTTP action)
+- **UI:** `components/mcp/ApiKeysDialog.tsx`
+- **Lib:** `lib/mcp/server.ts`, `lib/mcp/statements.ts`, `lib/mcp/dates.ts`, `lib/statements/validate.ts`, `lib/statements/schema.ts`
+- **Convex:** `convex/apiKeys.ts` (`createApiKey`, `storeApiKey`, `listApiKeys`, `revokeApiKey`, `authenticate`), `convex/lib/apiKeys.ts`, `convex/mcp.ts` (`addPurchase`, `listTransactions`, `getPortfolioSummary`), `convex/statements.ts` (`importStatement`, `replaceStatement`, `listCards`, `listCategories`, `listStatements`, `getSpending`, `listSpendRows`)
+- **Tables:** `apiKeys`, `transactions`, `cards`, `statements`, `spendRows`, `merchantRules`
+- **Generated docs:** `docs/mcp-tools.md` (regenerate with `npm run docs:mcp`)
+- **Tests:** `convex/mcp.test.ts`, `convex/statements.test.ts`, `lib/statements/validate.test.ts`
+- **Verification:** `.agents/skills/verify-cspx/` (401 and 200 key checks) and `.agents/skills/verify-statements/` (`drive.sh snapshot`, `drive.sh statements`, `drive.sh keys`)
+
+## 7. App shell, navigation, and privacy mode
+
+Shared authenticated layout with desktop sidebar, mobile navigation sheet, top header title, theme toggle, user menu, and privacy mode (masks monetary figures across pages).
+
+- **Routes and layout:** `app/layout.tsx`, `app/(main)/layout.tsx`, `app/globals.css`
+- **UI:** `components/app-sidebar.tsx`, `components/site-header.tsx`, `components/page-title.tsx`, `components/nav-items.ts`, `components/nav-main.tsx`, `components/nav-secondary.tsx`, `components/nav-documents.tsx`, `components/nav-user.tsx`, `components/ui/`
+- **State and hooks:** `context/PrivacyContext.tsx`, `hooks/use-mobile.ts`
+- **Convex:** `convex/users.ts` (`viewer`)
+- **Verification:** `.agents/skills/verify-statements/` (desktop expanded/collapsed sidebar, 390 px mobile sheet, dark mode, privacy eye)
+
+## 8. Scripts and repo utilities
+
+- `scripts/backfill-sheet.ts` is a one-time importer that parses a historical spreadsheet via `lib/statements/sheet.ts` and imports statements through `convex/statements.ts`. Covered by `convex/sheetBackfill.test.ts` and `lib/statements/sheet.test.ts`.
+- `scripts/check-image-size.sh` fails if a diff adds or changes an image over 200 KB outside `public/`. Run with `npm run check:images`.
