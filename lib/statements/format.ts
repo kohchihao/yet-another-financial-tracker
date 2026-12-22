@@ -20,6 +20,12 @@ export function dayLabel(date: string): string {
   return `${date.slice(8, 10)} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
 }
 
+/** "16 Nov – 15 Dec 2026"; both years when they differ: "16 Dec 2025 – 15 Jan 2026". */
+export function periodLabel(start: string, end: string): string {
+  const [startYear, endYear] = [start.slice(0, 4), end.slice(0, 4)];
+  return `${dayLabel(start)}${startYear === endYear ? "" : ` ${startYear}`} – ${dayLabel(end)} ${endYear}`;
+}
+
 /** { currency: "USD", amountMinor: 31200 } -> "USD 312.00", using the currency's own decimals. */
 export function formatForeign({ currency, amountMinor }: { currency: string; amountMinor: number }): string {
   const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;

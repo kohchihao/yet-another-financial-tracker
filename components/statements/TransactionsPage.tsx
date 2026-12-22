@@ -73,6 +73,7 @@ function Filters({ vm }: { vm: Vm }) {
       <div className="flex gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[contain:inline-size]">
         <Select label="Month" value={vm.filters.month} options={vm.monthOptions} onChange={vm.setMonth} />
         <Select label="Card" value={vm.filters.cardId} options={vm.cardOptions} onChange={vm.setCard} />
+        <Select label="Statement" value={vm.filters.statementId} options={vm.statementOptions} onChange={vm.setStatement} />
         <Select label="Category" value={vm.filters.category} options={vm.categoryOptions} onChange={vm.setCategory} />
         <label
           className={cn(
@@ -305,6 +306,35 @@ function Kpis({ vm }: { vm: Vm }) {
   );
 }
 
+/** What was imported for the selected statement, to compare with the original file. */
+function StatementSummary({ statement: s }: { statement: NonNullable<Vm['statement']> }) {
+  return (
+    <section aria-label="Statement details" className="space-y-3 rounded-lg border px-4 py-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-5">
+        {[
+          { label: 'File', value: s.file, wide: true },
+          { label: 'Period', value: s.period },
+          { label: 'Rows imported', value: s.rows },
+          { label: 'Imported total', value: s.importedTotal },
+          ...(s.printedTotal ? [{ label: 'Printed total', value: s.printedTotal }] : []),
+        ].map((item) => (
+          <div key={item.label} className={cn('min-w-0', 'wide' in item && 'max-md:col-span-2')}>
+            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+            <dd className="font-medium break-words tabular-nums">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={cn('text-xs', s.printedTotal ? (s.matches ? TONE.good : TONE.bad) : 'text-muted-foreground')}>
+        {!s.printedTotal
+          ? 'Backfilled from a spreadsheet, so there is no printed total to check against. The period is taken from the row dates.'
+          : s.matches
+            ? 'Imported rows add up to the printed total.'
+            : `Imported rows differ from the printed total by ${s.difference}.`}
+      </p>
+    </section>
+  );
+}
+
 function Pager({ vm }: { vm: Vm }) {
   const p = vm.pager;
   return (
@@ -350,6 +380,7 @@ export function TransactionsPage() {
       </div>
       <Kpis vm={vm} />
       <Filters vm={vm} />
+      {vm.statement && <StatementSummary statement={vm.statement} />}
       <div className="flex justify-between text-sm md:hidden">
         <span className="text-muted-foreground">{vm.summary.rows}</span>
         <span className="font-semibold tabular-nums">{vm.summary.total}</span>
@@ -367,7 +398,7 @@ export function TransactionsPage() {
         <Card>
           <CardHeader>
             <CardTitle>No transactions match these filters</CardTitle>
-            <CardDescription>Try another month, card or category, or change the search.</CardDescription>
+            <CardDescription>Try another month, card, statement or category, or change the search.</CardDescription>
             <CardAction>
               <Button variant="outline" size="sm" onClick={vm.clearFilters}>
                 Clear filters

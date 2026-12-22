@@ -403,6 +403,8 @@ const OUTGOING = new Set<RowKind>(OUTGOING_KINDS);
 const vTransactionFilters = v.object({
   month: v.optional(vMonth),
   cardId: v.optional(v.id("cards")),
+  // One whole statement: every kind of row is listed, not just outgoing ones.
+  statementId: v.optional(v.id("statements")),
   category: v.optional(vCategory),
   flaggedOnly: v.optional(v.boolean()),
   search: v.optional(v.string()), // merchant text, or an amount such as "18.40" or "S$1,174.93"
@@ -414,7 +416,8 @@ type TransactionFilters = Infer<typeof vTransactionFilters>;
 type Flagged = { row: Doc<"spendRows">; flags: Flag[] };
 
 // Outgoing rows (purchases, fees, interest; excluded ones too) matching the
-// filters, sorted (default: date, newest first).
+// filters, sorted (default: date, newest first). With a statementId, payments,
+// refunds and cashback are in too, so the rows can be checked against the PDF.
 function matchTransactions(flagged: Flagged[], f: TransactionFilters) {
   const text = f.search?.trim().toUpperCase();
   const amount = text?.replace(/^S\$/, "").replaceAll(",", "");
@@ -422,7 +425,7 @@ function matchTransactions(flagged: Flagged[], f: TransactionFilters) {
   const newest = flagged
     .filter(
       ({ row, flags }) =>
-        OUTGOING.has(row.kind) &&
+        (f.statementId ? row.statementId === f.statementId : OUTGOING.has(row.kind)) &&
         (!f.month || row.txnDate.startsWith(f.month)) &&
         (!f.cardId || row.cardId === f.cardId) &&
         (!f.category || row.category === f.category) &&
@@ -462,10 +465,26 @@ async function transactionView(ctx: QueryCtx, userId: Id<"users">) {
   };
 }
 
+/** What was imported for one statement, over all its rows (excluded ones too), whatever the other filters. */
+function statementDetails(statement: Doc<"statements">, flagged: Flagged[]) {
+  const rows = flagged.filter(({ row }) => row.statementId === statement._id);
+  return {
+    sourceKind: statement.source.kind,
+    filename: statement.source.filename ?? null,
+    periodStart: statement.periodStart,
+    periodEnd: statement.periodEnd,
+    // For a sheet backfill this was added up from the rows, not read off a statement.
+    printedTotalCents: statement.printedTotalCents,
+    importedTotalCents: rows.reduce((cents, { row }) => cents + row.amountCents, 0),
+    rowCount: rows.length,
+  };
+}
+
 /**
- * One page (20 rows) of the signed-in user's outgoing rows matching the
- * filters, with totals over every match. Excluded rows are listed but left
- * out of the totals. Null when signed out.
+ * One page (20 rows) of the signed-in user's outgoing rows (every row of the
+ * statement, with a statementId) matching the filters, with totals over every
+ * match. Excluded rows are listed but left out of the totals. Null when
+ * signed out.
  */
 export const transactions = query({
   args: { ...vTransactionFilters.fields, page: v.optional(v.number()) },
@@ -475,6 +494,12 @@ export const transactions = query({
     const flagged = await rowsWithFlags(ctx, userId);
     const { cards, view } = await transactionView(ctx, userId);
     const matches = matchTransactions(flagged, filters);
+    const statements = await ctx.db
+      .query("statements")
+      .withIndex("by_userId_and_cardId_and_statementMonth", (q) => q.eq("userId", userId))
+      .collect();
+    const selected = statements.find((s) => s._id === filters.statementId);
+    const cardOrder = new Map(cards.map((card, i) => [card._id, i]));
     const pageCount = Math.max(1, Math.ceil(matches.length / TRANSACTIONS_PAGE_SIZE));
     const current = Math.min(Math.max(1, Math.floor(page)), pageCount);
     const start = (current - 1) * TRANSACTIONS_PAGE_SIZE;
@@ -484,9 +509,17 @@ export const transactions = query({
       hasStatements: flagged.length > 0,
       months: [...new Set(flagged.map(({ row }) => row.txnDate.slice(0, 7)))].sort().reverse(),
       cards: cards.map(({ _id, label, last4 }) => ({ id: _id, label, last4 })),
+      // Newest month first, then in card order.
+      statements: statements
+        .sort(
+          (a, b) =>
+            b.statementMonth.localeCompare(a.statementMonth) || cardOrder.get(a.cardId)! - cardOrder.get(b.cardId)!,
+        )
+        .map(({ _id, cardId, statementMonth }) => ({ id: _id, cardId, month: statementMonth })),
+      statement: selected ? statementDetails(selected, flagged) : null,
       total: matches.length,
       shownCents: sum(matches),
-      feesCents: sum(matches.filter(({ row }) => row.kind !== "purchase")),
+      feesCents: sum(matches.filter(({ row }) => OUTGOING.has(row.kind) && row.kind !== "purchase")),
       flaggedCount: matches.filter(({ row, flags }) => !row.excluded && flags.length > 0).length,
       page: current,
       pageCount,

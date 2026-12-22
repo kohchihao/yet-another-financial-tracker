@@ -60,11 +60,18 @@ export const statementSchema = z.object({
   periodStart: isoDate,
   periodEnd: isoDate,
   printedTotal: z.string(),
-  source: z.object({
-    kind: z.enum(["pdf", "sheet"]),
-    sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    filename: z.string().optional(),
-  }),
+  // Stored rows may lack a filename, so it stays optional in the type (and the
+  // Convex validator); new PDF imports must send one.
+  source: z
+    .object({
+      kind: z.enum(["pdf", "sheet"]),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      filename: z.string().trim().min(1).optional().describe("The file's name. Required for kind pdf."),
+    })
+    .refine((source) => source.kind !== "pdf" || source.filename !== undefined, {
+      path: ["filename"],
+      message: "required for a PDF",
+    }),
   rows: z.array(statementRowSchema).min(1),
 });
 
