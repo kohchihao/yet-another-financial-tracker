@@ -80,7 +80,7 @@ Process my credit card statement PDFs into the tracker with these tools. For eac
 4. Build the statement:
    - card: { issuer, last4 } exactly as list_cards shows them.
    - periodStart and periodEnd: the statement period as YYYY-MM-DD (at most 45 days). statementMonth: the YYYY-MM of periodEnd.
-   - source: { kind: "pdf", sha256, filename }.
+   - source: { kind: "pdf", sha256, filename }. filename is required: the PDF's own file name, so I can find it again.
    - rows, one per transaction line: txnDate (and postDate if printed) as YYYY-MM-DD; description as printed; amount as a decimal string with at most 2 decimals ("1642.35", "1,642.35", "-39.90"; no currency symbol, "CR" or brackets); kind: purchase, fee, interest, payment, refund or cashback. Purchases, fees and interest are positive; payments, refunds and cashback are negative. For a foreign-currency line, amount is the SGD charged and foreign is { currency: "USD", amountMinor: 31200 } (the foreign amount in minor units). Each txnDate must be between periodStart minus 7 days and periodEnd.
    - printedTotal: the signed total of the transactions listed on this statement, i.e. new charges minus payments and credits (the new balance minus the previous balance). Not the new balance and not the minimum payment. The row amounts must add up to it exactly.
 5. Call import_statement with dryRun: true. Fix any error by re-reading the PDF, never by inventing or dropping rows:

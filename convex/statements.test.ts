@@ -89,7 +89,7 @@ test("re-import of the same file writes nothing and returns the existing id", as
 test("same card and month from a different file is statement_exists", async () => {
   const { t, userId, counts, importOk } = await setup();
   const statementId = await importOk();
-  const other = payload({ source: { kind: "pdf", sha256: "b".repeat(64) } });
+  const other = payload({ source: { kind: "pdf", sha256: "b".repeat(64), filename: "other.pdf" } });
   expect(await t.mutation(internal.statements.importStatement, { userId, payload: other })).toMatchObject({
     ok: false,
     error: "statement_exists",
@@ -116,6 +116,24 @@ test("failed checks, bad payloads and dry runs write nothing", async () => {
     await t.mutation(internal.statements.importStatement, { userId, payload: payload(), dryRun: true }),
   ).toEqual({ ok: true, status: "dry_run_ok", rowCount: 5 });
   expect(await counts()).toEqual({ statements: 0, rows: 0 });
+});
+
+test("a PDF import needs a filename; a sheet import doesn't", async () => {
+  const { t, userId, counts } = await setup();
+  for (const filename of [undefined, "  "]) {
+    const result = await t.mutation(internal.statements.importStatement, {
+      userId,
+      payload: payload({ source: { kind: "pdf", sha256: "a".repeat(64), filename } }),
+    });
+    expect(result).toMatchObject({ ok: false, error: "invalid_payload", issues: [expect.stringContaining("source.filename")] });
+  }
+  expect(await counts()).toEqual({ statements: 0, rows: 0 });
+  expect(
+    await t.mutation(internal.statements.importStatement, {
+      userId,
+      payload: payload({ source: { kind: "sheet", sha256: "a".repeat(64) } }),
+    }),
+  ).toMatchObject({ ok: true, status: "imported" });
 });
 
 test("unknown card lists the known cards", async () => {

@@ -230,6 +230,72 @@ test("transactions: 20 per page, newest first, outgoing only, filters, sort and 
   expect(await other.as.query(api.statements.exportTransactions, { cardId })).toEqual([]);
 });
 
+test("transactions by statement: every row of it, with what was imported", async () => {
+  const t = setup();
+  const { userId, as, cardId } = await userWithCard(t);
+  const citi = await as.mutation(api.cards.addCard, { issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards" });
+  if (!citi.ok) throw new Error(citi.error);
+  const importOne = async (last4: string, issuer: string, month: string, period: [string, string], filename: string, rows: [string, string, string, "purchase" | "fee" | "payment" | "refund"][], total: string) => {
+    const result = await t.mutation(internal.statements.importStatement, {
+      userId,
+      payload: {
+        card: { issuer, last4 },
+        statementMonth: month,
+        periodStart: period[0],
+        periodEnd: period[1],
+        printedTotal: total,
+        source: { kind: "pdf", sha256: (last4 + month.replace("-", "")).padEnd(64, "0"), filename },
+        rows: rows.map(([txnDate, description, amount, kind]) => ({ txnDate, description, amount, kind, category: "Other" as const })),
+      },
+    });
+    if (!result.ok || result.status !== "imported") throw new Error(JSON.stringify(result));
+    return result.statementId;
+  };
+  const november = await importOne("4821", "UOB", "2026-11", ["2026-10-16", "2026-11-15"], "nov.pdf", [["2026-11-10", "KOPITIAM", "7.20", "purchase"]], "7.20");
+  // Spans two calendar months.
+  const december = await importOne("4821", "UOB", "2026-12", ["2026-11-16", "2026-12-15"], "dec.pdf", [
+    ["2026-11-20", "TOAST BOX", "9.60", "purchase"],
+    ["2026-12-03", "LATE FEE", "13.08", "fee"],
+    ["2026-12-04", "PAYMENT - THANK YOU", "-500.00", "payment"],
+    ["2026-12-05", "UNIQLO REFUND", "-39.90", "refund"],
+  ], "-517.22");
+  const citiDecember = await importOne("3318", "Citi", "2026-12", ["2026-11-16", "2026-12-15"], "citi.pdf", [["2026-12-02", "AGODA", "20.00", "purchase"]], "20.00");
+
+  const all = (await as.query(api.statements.transactions, {}))!;
+  expect(all.statement).toBeNull();
+  expect(all.total).toBe(4); // outgoing only
+  expect(all.statements).toEqual([
+    { id: december, cardId, month: "2026-12" },
+    { id: citiDecember, cardId: citi.id, month: "2026-12" },
+    { id: november, cardId, month: "2026-11" },
+  ]);
+
+  const one = (await as.query(api.statements.transactions, { statementId: december }))!;
+  expect(one.rows.map((r) => r.description)).toEqual(["UNIQLO REFUND", "PAYMENT - THANK YOU", "LATE FEE", "TOAST BOX"]);
+  expect(one).toMatchObject({ total: 4, shownCents: -51722, feesCents: 1308 });
+  const details = {
+    sourceKind: "pdf",
+    filename: "dec.pdf",
+    periodStart: "2026-11-16",
+    periodEnd: "2026-12-15",
+    printedTotalCents: -51722,
+    importedTotalCents: -51722,
+    rowCount: 4,
+  };
+  expect(one.statement).toEqual(details);
+  expect(await as.query(api.statements.exportTransactions, { statementId: december })).toHaveLength(4);
+
+  // Other filters and exclusions narrow the list and its totals, not the statement's own figures.
+  await as.mutation(api.statements.setExcluded, { id: one.rows[3].id, excluded: true });
+  expect(await as.query(api.statements.transactions, { statementId: december })).toMatchObject({ shownCents: -52682, statement: details });
+  expect(await as.query(api.statements.transactions, { statementId: december, search: "late" })).toMatchObject({ total: 1, statement: details });
+
+  // Another user's statement id gives nothing.
+  const other = await signedInUser(t);
+  expect(await other.as.query(api.statements.transactions, { statementId: december })).toMatchObject({ total: 0, statements: [], statement: null });
+  expect(await other.as.query(api.statements.exportTransactions, { statementId: december })).toEqual([]);
+});
+
 test("setCategory: one row, bulk, and apply-to-merchant saves the rule and re-categorises that merchant", async () => {
   const t = setup();
   const { userId, as, cardId } = await userWithCard(t);

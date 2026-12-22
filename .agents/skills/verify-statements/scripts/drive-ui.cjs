@@ -195,7 +195,7 @@ function statement(card, month, rows) {
     periodStart: `${prev}-16`,
     periodEnd: `${month}-15`,
     printedTotal: money(total),
-    source: { kind: "pdf", sha256: require("crypto").randomBytes(32).toString("hex") },
+    source: { kind: "pdf", sha256: require("crypto").randomBytes(32).toString("hex"), filename: `${card.issuer.toLowerCase()}-${month}.pdf` },
     rows: rows.map(([day, description, cents, kind, category, foreign]) => ({
       txnDate: day.startsWith("p") ? `${prev}-${day.slice(1)}` : `${month}-${day}`,
       // Posted the next day (days are at most 20, so it stays in the month).
@@ -525,6 +525,30 @@ async function transactions(browser) {
       check(`${name} at ${width}: ${expected} rows`, (await pagerTotal(p)) === expected);
     });
   }
+
+  // 4b. One statement: all its rows, payment included, with the file, period and totals to check.
+  const uobRows = monthRows("UOB", 5, 5);
+  const uobTotal = uobRows.reduce((sum, r) => sum + r[2], 0);
+  await shotBoth("t08b-filter-statement", async (p, width) => {
+    await setFilters(p, width, { card: CITI });
+    const options = await p.getByLabel("Statement", { exact: true }).locator("option").allTextContents();
+    await p.getByLabel("Statement", { exact: true }).selectOption({ index: options.findIndex((o) => o.endsWith(UOB)) });
+    await showing(p, uobRows.length);
+    const details = p.getByRole("region", { name: "Statement details" });
+    await details.getByText(`uob-${seeded.current}.pdf`).waitFor();
+    const text = await details.textContent();
+    check(`statement at ${width}: ${uobRows.length} rows with the payment, totals match, card filter cleared`,
+      options.length === 13 &&
+        (await visible(p.getByText("PAYMENT - THANK YOU")).count()) === 1 &&
+        text.split(`${uobTotal < 0 ? "−" : ""}${sgd(Math.abs(uobTotal))}`).length === 3 &&
+        text.includes("Imported rows add up to the printed total.") &&
+        (await p.getByLabel("Card", { exact: true }).inputValue()) === "",
+      { options: options.length, text });
+  });
+  const [statementCsv] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  await statementCsv.saveAs(path.join(evidence, "t08b-export-statement.csv"));
+  const statementCsvRows = fs.readFileSync(path.join(evidence, "t08b-export-statement.csv"), "utf8").trimEnd().split("\r\n").length - 1;
+  check(`statement CSV: ${statementCsvRows} rows`, statementCsvRows === uobRows.length && statementCsv.suggestedFilename() === `transactions-statement-4821-${seeded.current}.csv`);
 
   // 5. Sorted by amount, largest then smallest first.
   const amounts = outgoing.map((r) => r.amount);

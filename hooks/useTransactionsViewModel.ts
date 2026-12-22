@@ -7,8 +7,8 @@ import { usePrivacy } from '@/context/PrivacyContext';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';
-import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/lib/statements/format';
-import { CATEGORIES, type Category, type RowKind } from '@/lib/statements/schema';
+import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel, periodLabel } from '@/lib/statements/format';
+import { CATEGORIES, OUTGOING_KINDS, type Category, type RowKind } from '@/lib/statements/schema';
 
 export type Sort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
 export type SortKey = 'date' | 'amount';
@@ -30,9 +30,10 @@ const KIND_LABELS: Record<RowKind, string> = {
   cashback: 'Cashback',
 };
 
-const NO_FILTERS = { search: '', month: '', cardId: '', category: '', flaggedOnly: false };
+const NO_FILTERS = { search: '', month: '', cardId: '', statementId: '', category: '', flaggedOnly: false };
 type Filters = typeof NO_FILTERS;
 
+const isFee = (kind: RowKind) => kind !== 'purchase' && (OUTGOING_KINDS as readonly RowKind[]).includes(kind);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const message = (error: unknown) =>
   error instanceof ConvexError ? String(error.data) : 'Something went wrong. Please try again.';
@@ -54,6 +55,7 @@ export function useTransactionsViewModel() {
   const args = {
     month: filters.month || undefined,
     cardId: (filters.cardId || undefined) as Id<'cards'> | undefined,
+    statementId: (filters.statementId || undefined) as Id<'statements'> | undefined,
     category: (filters.category || undefined) as Category | undefined,
     flaggedOnly: filters.flaggedOnly || undefined,
     search: filters.search.trim() || undefined,
@@ -88,6 +90,10 @@ export function useTransactionsViewModel() {
     }
   }
 
+  const cardNames = new Map(data.cards.map((card) => [card.id, `${card.label} ··${card.last4}`]));
+  const details = data.statement;
+  const difference = details ? details.importedTotalCents - details.printedTotalCents : 0;
+
   const rows = data.rows.map((row) => ({
     id: row.id,
     date: dayLabel(row.txnDate),
@@ -99,7 +105,7 @@ export function useTransactionsViewModel() {
     type: KIND_LABELS[row.kind],
     card: `${row.card.label} ··${row.card.last4}`,
     amount: money(row.amountCents),
-    isFee: row.kind !== 'purchase',
+    isFee: isFee(row.kind),
     excluded: row.excluded,
     flags: row.flags.map((flag) => ({
       flag,
@@ -133,7 +139,20 @@ export function useTransactionsViewModel() {
     status: data.hasStatements ? ('ready' as const) : ('empty' as const),
     isPrivate,
     togglePrivacy,
-    subtitle: `Outgoing from ${plural(data.cards.length, 'card')}. Payments and refunds are left out.`,
+    subtitle: details
+      ? 'Every row of one statement, payments and refunds included.'
+      : `Outgoing from ${plural(data.cards.length, 'card')}. Payments and refunds are left out.`,
+    /** The selected statement, to check against the original file. */
+    statement: details && {
+      file: details.filename ?? 'No file name saved',
+      period: periodLabel(details.periodStart, details.periodEnd),
+      rows: String(details.rowCount),
+      importedTotal: money(details.importedTotalCents),
+      // A sheet backfill's total was added up from its rows, so comparing the two proves nothing.
+      printedTotal: details.sourceKind === 'pdf' ? money(details.printedTotalCents) : null,
+      matches: difference === 0,
+      difference: money(difference),
+    },
     kpis: {
       shown: money(data.shownCents),
       rows: String(data.total),
@@ -146,8 +165,10 @@ export function useTransactionsViewModel() {
 
     filters,
     setSearch: (search: string) => filter({ search }),
-    setMonth: (month: string) => filter({ month }),
-    setCard: (cardId: string) => filter({ cardId }),
+    // A statement already is one card and period, so it and Month/Card replace each other.
+    setMonth: (month: string) => filter({ month, statementId: '' }),
+    setCard: (cardId: string) => filter({ cardId, statementId: '' }),
+    setStatement: (statementId: string) => filter({ statementId, month: '', cardId: '' }),
     setCategory: (category: string) => filter({ category }),
     setFlaggedOnly: (flaggedOnly: boolean) => filter({ flaggedOnly }),
     clearFilters: () => filter(NO_FILTERS),
@@ -157,7 +178,14 @@ export function useTransactionsViewModel() {
     ],
     cardOptions: [
       { value: '', label: 'All cards' },
-      ...data.cards.map((card) => ({ value: card.id as string, label: `${card.label} ··${card.last4}` })),
+      ...data.cards.map((card) => ({ value: card.id as string, label: cardNames.get(card.id)! })),
+    ],
+    statementOptions: [
+      { value: '', label: 'All statements' },
+      ...data.statements.map(({ id, cardId, month }) => ({
+        value: id as string,
+        label: `${monthLabel(month, true)} · ${cardNames.get(cardId) ?? ''}`,
+      })),
     ],
     categoryOptions: [{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))],
     categories: CATEGORIES,
@@ -204,10 +232,13 @@ export function useTransactionsViewModel() {
     },
 
     exportCsv: async () => {
+      const statement = data.statements.find(({ id }) => id === args.statementId);
+      const last4 = data.cards.find(({ id }) => id === statement?.cardId)?.last4;
+      const suffix = statement ? `-statement-${last4}-${statement.month}` : args.month ? `-${args.month}` : '';
       const all = await convex.query(api.statements.exportTransactions, args);
       if (!all) return;
       downloadCsv(
-        `transactions${args.month ? `-${args.month}` : ''}.csv`,
+        `transactions${suffix}.csv`,
         toCsv(
           ['Txn date', 'Post date', 'Description', 'Category', 'Type', 'Card', 'Amount SGD', 'Foreign', 'Flags', 'Excluded'],
           all.map((row) => [

@@ -126,7 +126,7 @@ const statement = {
   periodStart: "2026-11-16",
   periodEnd: "2026-12-15",
   printedTotal: "108.20",
-  source: { kind: "pdf", sha256: "d".repeat(64) },
+  source: { kind: "pdf", sha256: "d".repeat(64), filename: "d.pdf" },
   rows: [
     { txnDate: "2026-12-03", description: "SHOPEE SINGAPORE MP", amount: "148.10", kind: "purchase", category: "Shopping" },
     { txnDate: "2026-12-08", description: "UNIQLO ION · REFUND", amount: "-39.90", kind: "refund", category: "Shopping" },
@@ -165,7 +165,7 @@ test("statement tools pass structured results through", async () => {
   const unknown = await callTool(t, OWNER_KEY, "import_statement", {
     ...statement,
     card: { issuer: "Citi", last4: "9999" },
-    source: { kind: "pdf", sha256: "e".repeat(64) },
+    source: { kind: "pdf", sha256: "e".repeat(64), filename: "e.pdf" },
   });
   expect(unknown.body.result).toMatchObject({
     isError: true,

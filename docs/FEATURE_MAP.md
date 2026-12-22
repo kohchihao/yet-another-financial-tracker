@@ -65,7 +65,7 @@ Monthly credit card spending overview in SGD. Includes outgoing totals, month-ov
 
 ## 5. Statement transactions and CSV export
 
-Paginated list (20 rows per page) of imported credit card statement rows with filtering, sorting, inline category editing, optional merchant rule creation, row exclusion, flag dismissal, bulk re-categorisation, and filtered CSV export.
+Paginated list (20 rows per page) of imported credit card statement rows with filtering, sorting, inline category editing, optional merchant rule creation, row exclusion, flag dismissal, bulk re-categorisation, and filtered CSV export. Picking a statement lists all its rows (payments and refunds too) with its file name, period, and imported and printed totals, to check against the original.
 
 - **Route:** `app/(main)/dashboard/transactions/page.tsx`
 - **UI:** `components/statements/TransactionsPage.tsx`, `components/statements/FlagPill.tsx`
