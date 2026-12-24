@@ -25,8 +25,9 @@ Run either one alone with `npm run dev:backend` or `npm run dev:frontend`.
 | `npm run dev:backend` | Convex dev only (watch + push to dev deployment) |
 | `npm run dev:frontend` | Next.js dev only |
 | `npm run build` | Production build of the Next.js app |
-| `npm run check` | Types, ESLint and tests together |
-| `npm run typecheck` / `npm run lint` / `npm test` | One of them alone |
+| `npm run check` | Types, ESLint, formatting and tests together |
+| `npm run typecheck` / `npm run lint` / `npm run format:check` / `npm test` | One of them alone |
+| `npm run format` | Format with Prettier |
 | `npm run docs:mcp` | Regenerate `docs/mcp-tools.md` from the MCP tools |
 | `npm run check:images` | Fail on staged images over 200 KB outside `public/` |
 | `npm run deploy:convex` | Push `convex/` to the **production** deployment |

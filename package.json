@@ -11,10 +11,12 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "check": "run-p --print-label typecheck lint test",
+    "check": "run-p --print-label typecheck lint format:check test",
     "check:images": "bash scripts/check-image-size.sh",
     "docs:mcp": "UPDATE_MCP_DOCS=1 vitest run convex/mcp.test.ts -t docs/mcp-tools.md",
-    "deploy:convex": "convex deploy"
+    "deploy:convex": "convex deploy",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
@@ -46,6 +48,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "npm-run-all2": "^8.0.4",
+    "prettier": "3.10.3",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.7"

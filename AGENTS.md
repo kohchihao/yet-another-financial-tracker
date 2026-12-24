@@ -18,14 +18,15 @@ Convex agent skills for common tasks can be installed by running `npx convex ai-
 npm run dev            # Start Convex (watch mode) and Next.js dev servers together
 npm run dev:backend    # Convex dev only
 npm run dev:frontend   # Next.js dev only
-npm run check          # Types, ESLint and tests at the same time. Run before every commit
+npm run check          # Types, ESLint, formatting and tests at the same time. Run before every commit
+npm run format         # Format with Prettier (120 columns)
 npm run build          # Production build
 npm run docs:mcp       # Regenerate docs/mcp-tools.md from registered MCP tools
 npm run check:images   # Check staged image sizes outside public/ (200 KB limit)
 npm run deploy:convex  # Push convex/ to production
 ```
 
-`npm run check` runs `npm run typecheck`, `npm run lint` and `npm test`.
+`npm run check` runs `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm test`.
 
 ## What this is
 

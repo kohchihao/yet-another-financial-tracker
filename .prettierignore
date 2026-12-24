@@ -1,0 +1,12 @@
+# Generated or vendored
+.agents/
+.claude/
+convex/_generated/
+components/ui/
+hooks/use-mobile.ts
+package-lock.json
+skills-lock.json
+next-env.d.ts
+
+# Written by hand, tables and all
+*.md
