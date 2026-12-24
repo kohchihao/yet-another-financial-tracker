@@ -24,3 +24,6 @@ export function monthsAgo(today: string, months: number): string {
     String(targetDay).padStart(2, "0"),
   ].join("-");
 }
+
+/** Today's date (YYYY-MM-DD) in UTC, which before 08:00 in Singapore is still yesterday. */
+export const todayUtc = () => new Date().toISOString().slice(0, 10);

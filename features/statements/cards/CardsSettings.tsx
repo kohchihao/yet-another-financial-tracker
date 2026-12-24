@@ -1,10 +1,10 @@
 'use client';
 
 import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
+import { FormField } from '@/components/FormField';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useCardsViewModel, type CardForm } from './useCardsViewModel';
 
 const FIELDS: { field: keyof CardForm; label: string; placeholder: string; inputMode?: 'numeric' }[] = [
@@ -28,17 +28,16 @@ export function CardsSettings() {
         <CardContent>
           <form onSubmit={vm.submit} className="grid gap-3 sm:grid-cols-2">
             {FIELDS.map(({ field, label, placeholder, inputMode }) => (
-              <div key={field} className="space-y-1.5">
-                <Label htmlFor={`card-${field}`}>{label}</Label>
-                <Input
-                  id={`card-${field}`}
-                  value={vm.form[field]}
-                  onChange={(e) => vm.setField(field, e.target.value)}
-                  placeholder={placeholder}
-                  inputMode={inputMode}
-                  maxLength={field === 'last4' ? 4 : 40}
-                />
-              </div>
+              <FormField
+                key={field}
+                id={`card-${field}`}
+                label={label}
+                value={vm.form[field]}
+                onChange={(e) => vm.setField(field, e.target.value)}
+                placeholder={placeholder}
+                inputMode={inputMode}
+                maxLength={field === 'last4' ? 4 : 40}
+              />
             ))}
             <div className="flex items-center gap-3 sm:col-span-2">
               <Button type="submit" disabled={!vm.canSubmit}>

@@ -10,29 +10,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 
 interface DeleteConfirmDialogProps {
-  transactionId: Id<"transactions"> | null;
-  onClose: () => void;
+  open: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
 }
 
-export function DeleteConfirmDialog({
-  transactionId,
-  onClose,
-}: DeleteConfirmDialogProps) {
-  const deleteTransaction = useMutation(api.transactions.deleteTransaction);
-
-  async function handleConfirm() {
-    if (!transactionId) return;
-    await deleteTransaction({ id: transactionId });
-    onClose();
-  }
-
+export function DeleteConfirmDialog({ open, onCancel, onConfirm }: DeleteConfirmDialogProps) {
   return (
-    <AlertDialog open={transactionId !== null} onOpenChange={(open) => !open && onClose()}>
+    <AlertDialog open={open} onOpenChange={(next) => !next && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete transaction?</AlertDialogTitle>
@@ -44,7 +31,7 @@ export function DeleteConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={handleConfirm}
+            onClick={onConfirm}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             Delete

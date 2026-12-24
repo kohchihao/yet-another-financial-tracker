@@ -26,6 +26,16 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // *Page, dialog and card components only render.
+    files: ["features/{portfolio,statements,mcp}/**/*.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "convex/react", message: "Put queries and mutations in a use*.ts hook." }] },
+      ],
+    },
+  },
+  {
     files: ["convex/**", "lib/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: uiPackages, patterns: [featuresOutsideLib, uiFolders] }],

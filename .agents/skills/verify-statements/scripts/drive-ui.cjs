@@ -934,6 +934,8 @@ async function portfolio({ page, phone }) {
   await page.getByText("2 transactions imported successfully.").waitFor();
   await shot(page, "p09-import-done-1280.png", false);
   await page.keyboard.press("Escape");
+  // Clicking while its backdrop fades makes Playwright retry and scroll, which moves later shots.
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await rows(page).nth(4).waitFor();
 
   // 5. Export: file name and exact bytes.

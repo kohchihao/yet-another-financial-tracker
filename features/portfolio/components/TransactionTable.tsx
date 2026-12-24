@@ -48,17 +48,7 @@ export function TransactionTable({ transactions }: TransactionTableProps) {
         </TableHeader>
         <TableBody>
           {transactions.map((t) => (
-            <TransactionRow
-              key={t._id}
-              id={t._id}
-              date={t.date}
-              type={t.type}
-              priceUSD={t.priceUSD}
-              units={t.units}
-              transactionCostUSD={t.transactionCostUSD}
-              investedCapitalUSD={t.investedCapitalUSD}
-              totalCapitalOutputUSD={t.totalCapitalOutputUSD}
-            />
+            <TransactionRow key={t._id} trade={t} />
           ))}
         </TableBody>
       </Table>
