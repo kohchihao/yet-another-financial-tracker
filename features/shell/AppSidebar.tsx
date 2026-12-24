@@ -5,8 +5,8 @@ import { useQuery } from "convex/react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
-import { NAV_GROUPS } from "@/components/nav-items"
-import { NavUser } from "@/components/nav-user"
+import { NAV_GROUPS } from "./navItems"
+import { NavUser } from "./NavUser"
 import {
   Sidebar,
   SidebarContent,

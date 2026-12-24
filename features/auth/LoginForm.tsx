@@ -6,7 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { SignInButton } from "@/components/auth/SignInButton"
+import { SignInButton } from "./SignInButton"
 
 export function LoginForm({
   className,

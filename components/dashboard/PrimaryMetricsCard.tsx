@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { usePrivacy } from '@/context/PrivacyContext';
+import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import type { Metrics } from '@/lib/calculations';
 import { formatPct, formatUSD } from '@/lib/calculations';
 import { Eye, EyeOff } from 'lucide-react';

@@ -1,5 +1,5 @@
-import { AppSidebar } from '@/components/app-sidebar';
-import { PageTitle } from '@/components/page-title';
+import { AppSidebar } from '@/features/shell/AppSidebar';
+import { PageTitle } from '@/features/shell/PageTitle';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 

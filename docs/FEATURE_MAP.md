@@ -6,13 +6,13 @@ Reference map of every feature in CSPX Tracker to its routes, UI components, hoo
 
 | Feature | Routes | Convex modules | Hooks and lib | Tests | Verification skill |
 | --- | --- | --- | --- | --- | --- |
-| Authentication and session proxy | `/sign-in`, `/auth/signin`, `/auth/signout`, `/auth/refresh`, `proxy.ts` | `convex/auth.ts`, `convex/users.ts`, `convex/authErrors.ts`, `convex/lib/session.ts` | `lib/convexAuth.tsx`, `lib/serverAuth.ts`, `lib/githubSignInError.ts` | `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `lib/githubSignInError.test.ts` | `.agents/skills/verify-cspx/` |
+| Authentication and session proxy | `/sign-in`, `/auth/signin`, `/auth/signout`, `/auth/refresh`, `proxy.ts` | `convex/auth.ts`, `convex/users.ts`, `convex/authErrors.ts`, `convex/lib/session.ts` | `features/auth/server/convexAuth.tsx`, `features/auth/server/serverAuth.ts`, `features/auth/lib/githubSignInError.ts` | `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `features/auth/lib/githubSignInError.test.ts` | `.agents/skills/verify-cspx/` |
 | CSPX portfolio dashboard and trades | `/dashboard` | `convex/transactions.ts`, `convex/prices.ts`, `convex/lib/transactions.ts` | `hooks/useMetrics.ts`, `hooks/usePrice.ts`, `lib/calculations.ts`, `lib/fifo.ts`, `lib/csv.ts` | `convex/authActions.test.ts` | `.agents/skills/verify-statements/` |
 | Credit card settings | `/dashboard/settings/cards` | `convex/cards.ts`, `convex/lib/cards.ts` | `hooks/useCardsViewModel.ts`, `lib/statements/schema.ts` | `convex/cards.test.ts` | `.agents/skills/verify-statements/` |
 | Statement spending dashboard | `/dashboard/spending` | `convex/statements.ts` (`spendingDashboard`) | `hooks/useSpendingViewModel.ts`, `lib/statements/spending.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts`, `lib/statements/money.ts` | `convex/statements.test.ts`, `lib/statements/spending.test.ts`, `lib/statements/flags.test.ts`, `lib/statements/format.test.ts`, `lib/statements/money.test.ts` | `.agents/skills/verify-statements/` (`drive.sh spending`) |
 | Statement transactions and export | `/dashboard/transactions` | `convex/statements.ts` (`transactions`, `exportTransactions`, `setCategory`, `setExcluded`, `dismissFlag`) | `hooks/useTransactionsViewModel.ts`, `lib/statements/csv.ts`, `lib/statements/flags.ts`, `lib/statements/format.ts` | `convex/statements.test.ts` | `.agents/skills/verify-statements/` (`drive.sh transactions`) |
 | MCP server and API keys | `/api/mcp`, Convex `/mcp` | `convex/http.ts`, `convex/apiKeys.ts`, `convex/mcp.ts`, `convex/statements.ts`, `convex/lib/apiKeys.ts` | `lib/mcp/server.ts`, `lib/mcp/statements.ts`, `lib/mcp/dates.ts`, `lib/statements/validate.ts`, `lib/statements/schema.ts` | `convex/mcp.test.ts`, `convex/statements.test.ts`, `lib/statements/validate.test.ts` | `.agents/skills/verify-cspx/`, `.agents/skills/verify-statements/` (`drive.sh snapshot`, `drive.sh statements`, `drive.sh keys`) |
-| App shell, navigation, and privacy mode | `app/(main)/layout.tsx` | `convex/users.ts` (`viewer`) | `context/PrivacyContext.tsx`, `hooks/use-mobile.ts`, `components/nav-items.ts` | None | `.agents/skills/verify-statements/` |
+| App shell, navigation, and privacy mode | `app/(main)/layout.tsx` | `convex/users.ts` (`viewer`) | `features/privacy/PrivacyContext.tsx`, `hooks/use-mobile.ts`, `features/shell/navItems.ts` | None | `.agents/skills/verify-statements/` |
 | Sheet backfill script | CLI only (`scripts/backfill-sheet.ts`) | `convex/statements.ts` (`importStatement`) | `lib/statements/sheet.ts`, `lib/statements/sheet.fixture.ts` | `convex/sheetBackfill.test.ts`, `lib/statements/sheet.test.ts` | None |
 
 ## 1. Authentication and session proxy
@@ -20,11 +20,11 @@ Reference map of every feature in CSPX Tracker to its routes, UI components, hoo
 Single-user GitHub OAuth via `@convex-dev/auth` v2, restricted to `ALLOWED_GITHUB_LOGIN`. Sessions last 5 days and are stored in httpOnly cookies via Next.js route handlers.
 
 - **Routes and middleware:** `proxy.ts`, `app/sign-in/page.tsx`, `app/auth/signin/route.ts`, `app/auth/signout/route.ts`, `app/auth/refresh/route.ts`
-- **UI:** `components/login-form.tsx`, `components/auth/SignInButton.tsx`, `components/providers.tsx`
-- **Lib:** `lib/convexAuth.tsx`, `lib/serverAuth.ts`, `lib/githubSignInError.ts`
+- **UI:** `features/auth/LoginForm.tsx`, `features/auth/SignInButton.tsx`, `features/shell/Providers.tsx`
+- **Lib:** `features/auth/server/convexAuth.tsx`, `features/auth/server/serverAuth.ts`, `features/auth/lib/githubSignInError.ts`
 - **Convex:** `convex/auth.ts` (`signOut`, `refreshSession`, `isAuthenticated`, `startSignInWithGithub`, `completeSignInWithGithub`, `signInWithUsernamePassword`), `convex/users.ts` (`viewer`, `createUser`, `onSignIn`, `createTestUser`, `onTestSignIn`, `seedTestUser`), `convex/authErrors.ts`, `convex/lib/session.ts` (`requireUser`), `convex/auth.config.ts`, `convex/convex.config.ts`
 - **Tables:** `users`
-- **Tests:** `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `lib/githubSignInError.test.ts`
+- **Tests:** `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `features/auth/lib/githubSignInError.test.ts`
 - **Verification:** `.agents/skills/verify-cspx/` (signed-out redirect, GitHub authorize redirect, `POST /auth/refresh`) and `.agents/skills/verify-statements/` (local `TEST_SIGNIN_ENABLED=1` sign-in and flag-off refusal)
 
 ## 2. CSPX portfolio dashboard and trades
@@ -93,8 +93,8 @@ Stateless Streamable HTTP MCP server exposing 11 tools (4 CSPX, 7 statement) and
 Shared authenticated layout with desktop sidebar, mobile navigation sheet, top header title, theme toggle, user menu, and privacy mode (masks monetary figures across pages).
 
 - **Routes and layout:** `app/layout.tsx`, `app/(main)/layout.tsx`, `app/globals.css`
-- **UI:** `components/app-sidebar.tsx`, `components/page-title.tsx`, `components/nav-items.ts`, `components/nav-user.tsx`, `components/ui/`
-- **State and hooks:** `context/PrivacyContext.tsx`, `hooks/use-mobile.ts`
+- **UI:** `features/shell/AppSidebar.tsx`, `features/shell/PageTitle.tsx`, `features/shell/navItems.ts`, `features/shell/NavUser.tsx`, `components/ui/`
+- **State and hooks:** `features/privacy/PrivacyContext.tsx`, `hooks/use-mobile.ts`
 - **Convex:** `convex/users.ts` (`viewer`)
 - **Verification:** `.agents/skills/verify-statements/` (desktop expanded/collapsed sidebar, 390 px mobile sheet, dark mode, privacy eye)
 

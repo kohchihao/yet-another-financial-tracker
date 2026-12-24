@@ -2,7 +2,7 @@
 
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { PrivacyProvider } from "@/context/PrivacyContext";
+import { PrivacyProvider } from "@/features/privacy/PrivacyContext";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

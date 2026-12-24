@@ -7,7 +7,7 @@ import {
 } from '@convex-dev/auth/methods/github/react';
 import { useState } from 'react';
 import { api } from '@/convex/_generated/api';
-import { githubFlowMessage } from '@/lib/githubSignInError';
+import { githubFlowMessage } from '@/features/auth/lib/githubSignInError';
 
 export function SignInButton() {
   const { signIn } = useSignInWithGithub(api.auth);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { usePrivacy } from "@/context/PrivacyContext";
+import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import { formatUSD, formatUnits } from "@/lib/calculations";
 import type { PriceState } from "@/hooks/usePrice";
 import type { Metrics } from "@/lib/calculations";

@@ -1,7 +1,7 @@
 import {
   convexAuthNextjsProxy,
   nextjsProxyRedirect,
-} from "@/lib/convexAuth";
+} from "@/features/auth/server/convexAuth";
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
   const { pathname } = request.nextUrl;

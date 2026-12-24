@@ -1,5 +1,5 @@
-import { Providers } from '@/components/providers';
-import { ConvexAuthNextjsServerProvider } from '@/lib/convexAuth';
+import { Providers } from '@/features/shell/Providers';
+import { ConvexAuthNextjsServerProvider } from '@/features/auth/server/convexAuth';
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Suspense } from 'react';

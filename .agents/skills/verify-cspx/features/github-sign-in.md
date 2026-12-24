@@ -7,7 +7,7 @@
 - With no GitHub session, GitHub responds by navigating to `https://github.com/login` with `return_to` set to `/login/oauth/authorize?...`. Either URL is a pass, and the authorize request still has to carry the callback above.
 - The check stops there. It does not type a username, password, or 2FA code, and it does not click GitHub's own Sign in button.
 
-The button is `components/auth/SignInButton.tsx`. It uses `useSignInWithGithub` and `useOauth` from `@convex-dev/auth/methods/github/react`. The backend mounts the GitHub component at `httpPrefix: "/oauth/github"`, and that prefix is the callback path.
+The button is `features/auth/SignInButton.tsx`. It uses `useSignInWithGithub` and `useOauth` from `@convex-dev/auth/methods/github/react`. The backend mounts the GitHub component at `httpPrefix: "/oauth/github"`, and that prefix is the callback path.
 
 ## How to get to it (user POV)
 

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { formatUSD, formatUnits } from "@/lib/calculations";
-import { usePrivacy } from "@/context/PrivacyContext";
+import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import type { Id } from "@/convex/_generated/dataModel";
 
 interface TransactionRowProps {

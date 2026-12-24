@@ -3,7 +3,7 @@
 import { useQuery } from 'convex/react';
 import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { usePrivacy } from '@/context/PrivacyContext';
+import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
 import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';
 import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/lib/statements/format';

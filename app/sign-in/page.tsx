@@ -1,6 +1,6 @@
 'use client';
 
-import { LoginForm } from '@/components/login-form';
+import { LoginForm } from '@/features/auth/LoginForm';
 import { useConvexAuth } from 'convex/react';
 import { TrendingUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';

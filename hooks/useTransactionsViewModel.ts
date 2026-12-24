@@ -3,7 +3,7 @@
 import { useConvex, useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useState } from 'react';
-import { usePrivacy } from '@/context/PrivacyContext';
+import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
 import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';

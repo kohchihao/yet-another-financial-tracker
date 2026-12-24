@@ -81,7 +81,7 @@ All tables are defined in `convex/schema.ts`:
 
 - Import Convex functions from `convex/_generated/api`.
 - Components are split into `components/dashboard/`, `components/transactions/`, `components/csv/`, `components/statements/`, `components/mcp/`, `components/auth/`, and `components/ui/`.
-- Statement pages keep logic in `hooks/use*ViewModel.ts` (Convex queries, formatting, chart data, CSV) and components only render. Navigation lives in `components/nav-items.ts`. The web app has no statement import UI because agents import statements over MCP.
+- Statement pages keep logic in `hooks/use*ViewModel.ts` (Convex queries, formatting, chart data, CSV) and components only render. Navigation lives in `features/shell/navItems.ts`. The web app has no statement import UI because agents import statements over MCP.
 - Path alias `@/*` maps to the project root.
 - Next.js 16 uses `proxy.ts` at the project root as the middleware entry point. Do not add `middleware.ts`.
 
