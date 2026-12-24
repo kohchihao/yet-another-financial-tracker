@@ -19,3 +19,13 @@ PLAYWRIGHT_PREFIX="${VERIFY_CSPX_PLAYWRIGHT:-/tmp/verify-cspx-playwright}"
 # Loopback ports a local `npx convex dev` binds on Convex 1.50.
 CONVEX_URL_DEFAULT="http://127.0.0.1:3210"
 CONVEX_SITE_URL_DEFAULT="http://127.0.0.1:3211"
+
+# Run a command in its own session, so it outlives the calling shell. macOS has
+# no setsid; perl ships with it and does the same.
+detached() {
+  if command -v setsid >/dev/null; then
+    exec setsid "$@"
+  else
+    exec perl -e 'use POSIX "setsid"; setsid(); exec @ARGV or die "exec: $!"' "$@"
+  fi
+}

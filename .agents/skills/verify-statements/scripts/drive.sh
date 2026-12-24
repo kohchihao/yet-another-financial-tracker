@@ -4,10 +4,12 @@
 # Single steps (flag must be on):
 #   drive.sh snapshot <outDir> [read|write]   mcp-snapshot.cjs
 #   drive.sh statements <outDir>              mcp-statements.cjs
-#   drive.sh keys <outDir>                    drive-ui.cjs keys (API key dialog shots)
-#   drive.sh spending <outDir>                empties cards/statements/spendRows/merchantRules on the
-#                                             local deployment, then drive-ui.cjs spending
-#   drive.sh transactions <outDir>            the same emptying, then drive-ui.cjs transactions
+#   drive.sh keys <outDir>                    empties the API keys, then the AI access dialog
+#   drive.sh spending <outDir>                empties the statement tables, then Cards and Spending
+#   drive.sh transactions <outDir>            empties the statement tables, then Transactions
+#   drive.sh portfolio <outDir>               empties the trades, then the CSPX dashboard
+#   drive.sh all <outDir>                     every step above in one run (about a minute)
+#   drive.sh compare <beforeDir> <afterDir> [ignoreRegex]   were two runs identical?
 set -euo pipefail
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -15,27 +17,18 @@ cd "$ROOT"
 require_anonymous
 
 if [ ! -d "$NODE_PREFIX/node_modules/@modelcontextprotocol/client" ] \
+  || [ ! -d "$NODE_PREFIX/node_modules/pngjs" ] \
   || [ ! -d "$NODE_PREFIX/node_modules/playwright" ]; then
-  echo "drive: installing playwright and @modelcontextprotocol/client into $NODE_PREFIX (not the repo)"
-  npm install --prefix "$NODE_PREFIX" playwright @modelcontextprotocol/client@2.4.0
+  echo "drive: installing playwright, pngjs and @modelcontextprotocol/client into $NODE_PREFIX (not the repo)"
+  npm install --prefix "$NODE_PREFIX" playwright pngjs @modelcontextprotocol/client@2.4.0
 fi
 export NODE_PATH="$NODE_PREFIX/node_modules"
 
 case "${1:-}" in
   snapshot) shift; exec node "$SCRIPTS/mcp-snapshot.cjs" "$@" ;;
   statements) shift; exec node "$SCRIPTS/mcp-statements.cjs" "$@" ;;
-  keys) shift; exec node "$SCRIPTS/drive-ui.cjs" keys "$@" ;;
-  spending | transactions)
-    mode=$1
-    shift
-    empty=$(mktemp --suffix=.json)
-    echo '[]' >"$empty"
-    for table in spendRows statements merchantRules cards; do
-      npx convex import --table "$table" --format jsonArray --replace --yes "$empty" >/dev/null 2>&1
-    done
-    rm -f "$empty"
-    echo "drive: emptied cards, statements, spendRows and merchantRules on the local deployment"
-    exec node "$SCRIPTS/drive-ui.cjs" "$mode" "$@" ;;
+  compare) shift; exec node "$SCRIPTS/compare.cjs" "$@" ;;
+  keys | spending | transactions | portfolio | all) exec node "$SCRIPTS/drive-ui.cjs" "$@" ;;
 esac
 
 bash "$CSPX_SCRIPTS/doctor.sh" >/dev/null

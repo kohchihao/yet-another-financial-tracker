@@ -40,7 +40,7 @@ echo "launch: starting \`npx convex dev\` with stdin closed (log: $EVIDENCE/conv
 
 # Stdin is not a terminal. On Convex 1.50 that is the path that starts a local
 # anonymous deployment without a login prompt.
-setsid stdbuf -oL -eL npx convex dev >"$EVIDENCE/convex-dev.log" 2>&1 </dev/null &
+detached npx convex dev >"$EVIDENCE/convex-dev.log" 2>&1 </dev/null &
 echo $! >"$EVIDENCE/convex.pid"
 echo "launch: convex pid $(cat "$EVIDENCE/convex.pid")"
 
@@ -98,7 +98,7 @@ fi
 echo "launch: Convex functions ready, instance_name=$instance"
 echo "launch: starting \`npx next dev --port 3000\` (log: $EVIDENCE/next-dev.log)"
 
-setsid script -q -f -e -c "npx next dev --port 3000" "$EVIDENCE/next-dev.log" &
+detached npx next dev --port 3000 >"$EVIDENCE/next-dev.log" 2>&1 </dev/null &
 echo $! >"$EVIDENCE/next.pid"
 echo "launch: next pid $(cat "$EVIDENCE/next.pid")"
 

@@ -9,7 +9,7 @@ mkdir -p "$EVIDENCE"
 descendants() {
   local pid=$1
   local child
-  for child in $(ps -o pid= --ppid "$pid" 2>/dev/null); do
+  for child in $(pgrep -P "$pid" 2>/dev/null); do
     descendants "$child"
     echo "$child"
   done
@@ -34,7 +34,8 @@ stop_pid() {
   fi
 
   local -a pids=()
-  mapfile -t pids < <(descendants "$pid")
+  local child
+  for child in $(descendants "$pid"); do pids+=("$child"); done
   pids+=("$pid")
 
   echo "cleanup: stopping $label pids ${pids[*]}"
