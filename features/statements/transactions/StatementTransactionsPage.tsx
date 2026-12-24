@@ -18,7 +18,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useStatementTransactionsViewModel, type SortKey } from './useStatementTransactionsViewModel';
 import { cn } from '@/lib/utils';
 import { FlagPill } from '@/features/statements/components/FlagPill';
-import { NoStatements, PrivacyButton, TONE } from '@/features/statements/spending/SpendingPage';
+import { PrivacyButton } from '@/features/privacy/PrivacyButton';
+import { NoStatements, TONE } from '@/features/statements/spending/SpendingPage';
 
 type Vm = Extract<ReturnType<typeof useStatementTransactionsViewModel>, { rows: unknown }>;
 type Row = Vm['rows'][number];
@@ -371,7 +372,7 @@ export function StatementTransactionsPage() {
           <p className="text-sm text-muted-foreground">{vm.subtitle}</p>
         </div>
         <div className="flex items-center gap-2 max-md:ml-auto">
-          <PrivacyButton vm={vm} />
+          <PrivacyButton />
           <Button variant="outline" size="sm" onClick={vm.exportCsv}>
             <Download className="mr-1 h-4 w-4" />
             Export CSV

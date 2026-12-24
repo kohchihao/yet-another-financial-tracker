@@ -8,6 +8,9 @@ export function formatSgd(cents: number): string {
   return `${cents < 0 ? "−" : ""}S$${sgd.format(Math.abs(cents) / 100)}`;
 }
 
+/** "UOB PPV ··4821". */
+export const cardName = ({ label, last4 }: { label: string; last4: string }) => `${label} ··${last4}`;
+
 /** "2026-12" -> "Dec"; with year: "Dec 2026". */
 export function monthLabel(month: string, withYear = false): string {
   const [y, m] = month.split("-");

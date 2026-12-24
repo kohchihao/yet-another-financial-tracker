@@ -13,6 +13,8 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 import { parseCsv, generateTemplate, type CsvRow, type ParseError } from "@/features/portfolio/lib/tradesCsv";
+import { downloadCsv } from "@/lib/downloadFile";
+import { errorMessage } from "@/lib/errors";
 
 export function ImportDialog() {
   const [open, setOpen] = useState(false);
@@ -49,20 +51,14 @@ export function ImportDialog() {
       setErrors([]);
       if (fileRef.current) fileRef.current.value = "";
     } catch (e) {
-      setErrors([{ row: 0, reason: e instanceof Error ? e.message : "Import failed" }]);
+      setErrors([{ row: 0, reason: errorMessage(e, "Import failed") }]);
     } finally {
       setImporting(false);
     }
   }
 
   function downloadTemplate() {
-    const blob = new Blob([generateTemplate()], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "cspx-import-template.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv("cspx-import-template.csv", generateTemplate());
   }
 
   function handleClose(o: boolean) {

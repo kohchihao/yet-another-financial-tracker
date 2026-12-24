@@ -5,6 +5,7 @@
  * that user's id. Clients can't call these.
  */
 import { ConvexError, v } from "convex/values";
+import { todayInAppTimeZone } from "../lib/dates";
 import { internalMutation, internalQuery } from "./_generated/server";
 import {
   assertValidTradeInput,
@@ -17,13 +18,6 @@ import type { Doc } from "./_generated/dataModel";
 
 /** Window in which an identical purchase is treated as an accidental retry. */
 const DUPLICATE_WINDOW_MS = 60_000;
-
-/** The app's reference time zone (UTC+8, no DST) for "today" checks. */
-const APP_UTC_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-function todayInAppTimeZone(now: number): string {
-  return new Date(now + APP_UTC_OFFSET_MS).toISOString().slice(0, 10);
-}
 
 /** Shape returned to MCP clients — drops internal fields like userId. */
 function toPublicTransaction(t: Doc<"transactions">) {
@@ -67,7 +61,7 @@ export const addPurchase = internalMutation({
     assertValidTradeInput(trade);
 
     const now = Date.now();
-    if (trade.date > todayInAppTimeZone(now)) {
+    if (trade.date > todayInAppTimeZone(new Date(now))) {
       throw new ConvexError(`Date ${trade.date} is in the future.`);
     }
 

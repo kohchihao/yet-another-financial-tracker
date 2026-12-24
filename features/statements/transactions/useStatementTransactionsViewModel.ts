@@ -1,14 +1,17 @@
 'use client';
 
 import { useConvex, useMutation, useQuery } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { useState } from 'react';
-import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
-import { csvAmount, downloadCsv, toCsv } from '@/features/statements/lib/csv';
-import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel, periodLabel } from '@/features/statements/lib/format';
-import { CATEGORIES, OUTGOING_KINDS, type Category, type RowKind } from '@/features/statements/lib/schema';
+import { createMask } from '@/features/privacy/lib/mask';
+import { usePrivacy } from '@/features/privacy/PrivacyContext';
+import { toCsv } from '@/features/statements/lib/csv';
+import { cardName, dayLabel, FLAG_LABELS, formatSgd, monthLabel, periodLabel } from '@/features/statements/lib/format';
+import { toCsvCells, toRowView } from '@/features/statements/lib/rowView';
+import { CATEGORIES, type Category, type RowKind } from '@/features/statements/lib/schema';
+import { downloadCsv } from '@/lib/downloadFile';
+import { convexErrorMessage } from '@/lib/errors';
 
 export type Sort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
 export type SortKey = 'date' | 'amount';
@@ -33,10 +36,7 @@ const KIND_LABELS: Record<RowKind, string> = {
 const NO_FILTERS = { search: '', month: '', cardId: '', statementId: '', category: '', flaggedOnly: false };
 type Filters = typeof NO_FILTERS;
 
-const isFee = (kind: RowKind) => kind !== 'purchase' && (OUTGOING_KINDS as readonly RowKind[]).includes(kind);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const message = (error: unknown) =>
-  error instanceof ConvexError ? String(error.data) : 'Something went wrong. Please try again.';
 
 export function useStatementTransactionsViewModel() {
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -46,7 +46,7 @@ export function useStatementTransactionsViewModel() {
   const [applyToMerchant, setApplyToMerchant] = useState(false);
   const [bulkCategory, setBulkCategory] = useState<Category | ''>('');
   const [notice, setNotice] = useState<string | null>(null);
-  const { isPrivate, togglePrivacy } = usePrivacy();
+  const { isPrivate } = usePrivacy();
   const convex = useConvex();
   const saveCategory = useMutation(api.statements.setCategory);
   const setExcluded = useMutation(api.statements.setExcluded);
@@ -68,7 +68,8 @@ export function useStatementTransactionsViewModel() {
   const data = result ?? last;
   if (!data) return { status: 'loading' as const };
 
-  const money = (cents: number) => (isPrivate ? 'S$****' : formatSgd(cents));
+  const mask = createMask(isPrivate);
+  const money = (cents: number) => mask.sgd(formatSgd(cents));
   // A new filter, sort or page starts with nothing selected.
   const goTo = (p: number) => {
     setPage(p);
@@ -86,26 +87,20 @@ export function useStatementTransactionsViewModel() {
     try {
       setNotice(await action());
     } catch (error) {
-      setNotice(message(error));
+      setNotice(convexErrorMessage(error));
     }
   }
 
-  const cardNames = new Map(data.cards.map((card) => [card.id, `${card.label} ··${card.last4}`]));
+  const cardNames = new Map(data.cards.map((card) => [card.id, cardName(card)]));
   const details = data.statement;
   const difference = details ? details.importedTotalCents - details.printedTotalCents : 0;
 
   const rows = data.rows.map((row) => ({
+    ...toRowView(row, money),
     id: row.id,
-    date: dayLabel(row.txnDate),
     posted: row.postDate ? dayLabel(row.postDate) : '—',
-    description: row.description,
     merchant: row.merchantKey,
-    foreign: row.foreign ? formatForeign(row.foreign) : null,
-    category: row.category,
     type: KIND_LABELS[row.kind],
-    card: `${row.card.label} ··${row.card.last4}`,
-    amount: money(row.amountCents),
-    isFee: isFee(row.kind),
     excluded: row.excluded,
     flags: row.flags.map((flag) => ({
       flag,
@@ -137,8 +132,6 @@ export function useStatementTransactionsViewModel() {
 
   return {
     status: data.hasStatements ? ('ready' as const) : ('empty' as const),
-    isPrivate,
-    togglePrivacy,
     subtitle: details
       ? 'Every row of one statement, payments and refunds included.'
       : `Outgoing from ${plural(data.cards.length, 'card')}. Payments and refunds are left out.`,
@@ -241,18 +234,14 @@ export function useStatementTransactionsViewModel() {
         `transactions${suffix}.csv`,
         toCsv(
           ['Txn date', 'Post date', 'Description', 'Category', 'Type', 'Card', 'Amount SGD', 'Foreign', 'Flags', 'Excluded'],
-          all.map((row) => [
-            row.txnDate,
-            row.postDate ?? '',
-            row.description,
-            row.category,
-            KIND_LABELS[row.kind],
-            `${row.card.label} ${row.card.last4}`,
-            csvAmount(row.amountCents),
-            row.foreign ? formatForeign(row.foreign) : '',
-            row.flags.map((flag) => FLAG_LABELS[flag]).join('; '),
-            row.excluded ? 'yes' : '',
-          ]),
+          all.map((row) => {
+            const { card, amount, foreign, flags } = toCsvCells(row);
+            const excluded = row.excluded ? 'yes' : '';
+            return [
+              row.txnDate, row.postDate ?? '', row.description, row.category, KIND_LABELS[row.kind],
+              card, amount, foreign, flags, excluded,
+            ];
+          }),
         ),
       );
     },

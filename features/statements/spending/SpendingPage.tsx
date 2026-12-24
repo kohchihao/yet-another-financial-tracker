@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, Eye, EyeOff } from 'lucide-react';
+import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useSpendingViewModel, type ChartRange, type Tone } from './useSpendingViewModel';
 import { cn } from '@/lib/utils';
+import { PrivacyButton } from '@/features/privacy/PrivacyButton';
 import { FlagPill } from '@/features/statements/components/FlagPill';
 
 type Ready = Extract<ReturnType<typeof useSpendingViewModel>, { kpis: unknown }>;
@@ -57,20 +58,6 @@ function MonthSelect({ vm }: { vm: Ready }) {
   );
 }
 
-export function PrivacyButton({ vm }: { vm: { isPrivate: boolean; togglePrivacy: () => void } }) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="h-6 w-6 text-muted-foreground"
-      onClick={vm.togglePrivacy}
-      aria-label={vm.isPrivate ? 'Show values' : 'Hide values'}
-    >
-      {vm.isPrivate ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-    </Button>
-  );
-}
-
 function Kpis({ vm }: { vm: Ready }) {
   const k = vm.kpis;
   const change = (
@@ -85,7 +72,7 @@ function Kpis({ vm }: { vm: Ready }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">{k.outgoingLabel}</CardTitle>
-            <PrivacyButton vm={vm} />
+            <PrivacyButton />
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold tabular-nums">{k.outgoing}</p>
@@ -116,7 +103,7 @@ function Kpis({ vm }: { vm: Ready }) {
           <CardContent className="space-y-1">
             <div className="flex items-center justify-between">
               <p className="text-sm text-muted-foreground">{k.outgoingLabel}</p>
-              <PrivacyButton vm={vm} />
+              <PrivacyButton />
             </div>
             <p className="text-3xl font-bold tabular-nums">{k.outgoing}</p>
             <p className={cn('text-sm font-medium tabular-nums', k.changeTone && TONE[k.changeTone])}>

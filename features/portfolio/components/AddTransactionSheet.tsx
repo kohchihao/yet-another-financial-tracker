@@ -12,7 +12,8 @@ import {
 } from '@/components/ui/sheet';
 import { api } from '@/convex/_generated/api';
 import { formatUSD } from '@/features/portfolio/lib/calculations';
-import { computeTotalUnits } from '@/features/portfolio/lib/trades';
+import { computeTotalUnits, exceedsHoldings } from '@/features/portfolio/lib/trades';
+import { errorMessage } from '@/lib/errors';
 import { useMutation, useQuery } from 'convex/react';
 import { Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
@@ -39,7 +40,7 @@ export function AddTransactionSheet() {
   const totalOutput = investedCapital + costNum;
 
   const sellExceedsHoldings =
-    type === 'SELL' && unitsNum > 0 && unitsNum > totalUnitsHeld + 0.00001;
+    type === 'SELL' && unitsNum > 0 && exceedsHoldings(unitsNum, totalUnitsHeld);
 
   function reset() {
     setType('BUY');
@@ -73,7 +74,7 @@ export function AddTransactionSheet() {
         setOpen(false);
         reset();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Failed to save transaction');
+        setError(errorMessage(e, 'Failed to save transaction'));
       } finally {
         setSubmitting(false);
       }

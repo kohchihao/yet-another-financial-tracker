@@ -1,3 +1,5 @@
+import type { TradeInput, TradeType } from "./trades";
+
 export const CSV_HEADERS = [
   "Date",
   "Type",
@@ -8,12 +10,8 @@ export const CSV_HEADERS = [
   "Total Capital Output (USD)",
 ] as const;
 
-export interface CsvRow {
-  type: "BUY" | "SELL";
-  date: string;
-  priceUSD: number;
-  units: number;
-  transactionCostUSD: number;
+export interface CsvRow extends TradeInput {
+  type: TradeType;
 }
 
 export interface ParseError {
@@ -26,12 +24,7 @@ export interface ParseResult {
   errors: ParseError[];
 }
 
-export interface ExportTransaction {
-  date: string;
-  type: "BUY" | "SELL";
-  priceUSD: number;
-  units: number;
-  transactionCostUSD: number;
+export interface ExportTransaction extends CsvRow {
   investedCapitalUSD: number;
   totalCapitalOutputUSD: number;
 }
@@ -127,7 +120,7 @@ export function parseCsv(text: string): ParseResult {
     }
 
     valid.push({
-      type: typeStr as "BUY" | "SELL",
+      type: typeStr,
       date: dateStr,
       priceUSD,
       units,

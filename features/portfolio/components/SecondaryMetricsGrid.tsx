@@ -1,23 +1,17 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { createMask } from "@/features/privacy/lib/mask";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import { formatUSD, formatUnits } from "@/features/portfolio/lib/calculations";
 import type { PriceState } from "@/features/portfolio/hooks/usePrice";
-import type { Metrics } from "@/features/portfolio/lib/calculations";
+import type { Metrics, PortfolioSummary } from "@/features/portfolio/lib/calculations";
 import { SummaryMetric } from "./SummaryMetric";
 import { PriceCard } from "./PriceCard";
 
 interface SecondaryMetricsGridProps {
   priceState: PriceState;
-  summary:
-    | {
-        totalUnits: number;
-        totalInvestedCapital: number;
-        totalCapitalOutput: number;
-        totalTransactionCost: number;
-      }
-    | undefined;
+  summary: PortfolioSummary | undefined;
   metrics: Metrics | null;
 }
 
@@ -26,15 +20,7 @@ export function SecondaryMetricsGrid({
   summary,
   metrics,
 }: SecondaryMetricsGridProps) {
-  const { isPrivate } = usePrivacy();
-
-  function maskUSD(value: string) {
-    return isPrivate ? "$****" : value;
-  }
-
-  function maskUnits(value: string) {
-    return isPrivate ? "****" : value;
-  }
+  const mask = createMask(usePrivacy().isPrivate);
 
   return (
     <div className="grid grid-cols-2 gap-3">
@@ -46,7 +32,7 @@ export function SecondaryMetricsGrid({
         <CardContent className="pt-4">
           <SummaryMetric
             label="Total Units Held"
-            value={summary ? maskUnits(formatUnits(summary.totalUnits)) : "—"}
+            value={summary ? mask.plain(formatUnits(summary.totalUnits)) : "—"}
           />
         </CardContent>
       </Card>
@@ -55,7 +41,7 @@ export function SecondaryMetricsGrid({
         <CardContent className="pt-4">
           <SummaryMetric
             label="Avg Cost / Unit"
-            value={metrics ? maskUSD(formatUSD(metrics.avgCostPerUnit)) : "—"}
+            value={metrics ? mask.usd(formatUSD(metrics.avgCostPerUnit)) : "—"}
           />
         </CardContent>
       </Card>
@@ -64,7 +50,7 @@ export function SecondaryMetricsGrid({
         <CardContent className="pt-4">
           <SummaryMetric
             label="Avg Cost / Unit w/ Fees"
-            value={metrics ? maskUSD(formatUSD(metrics.avgCostPerUnitWithFees)) : "—"}
+            value={metrics ? mask.usd(formatUSD(metrics.avgCostPerUnitWithFees)) : "—"}
           />
         </CardContent>
       </Card>
@@ -73,7 +59,7 @@ export function SecondaryMetricsGrid({
         <CardContent className="pt-4">
           <SummaryMetric
             label="Total Invested Capital"
-            value={summary ? maskUSD(formatUSD(summary.totalInvestedCapital)) : "—"}
+            value={summary ? mask.usd(formatUSD(summary.totalInvestedCapital)) : "—"}
           />
         </CardContent>
       </Card>
@@ -82,7 +68,7 @@ export function SecondaryMetricsGrid({
         <CardContent className="pt-4">
           <SummaryMetric
             label="Total Transaction Costs"
-            value={summary ? maskUSD(formatUSD(summary.totalTransactionCost)) : "—"}
+            value={summary ? mask.usd(formatUSD(summary.totalTransactionCost)) : "—"}
           />
         </CardContent>
       </Card>

@@ -1,16 +1,14 @@
 'use client';
 
 import { useMutation, useQuery } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { useState } from 'react';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
+import { cardName } from '@/features/statements/lib/format';
+import { convexErrorMessage } from '@/lib/errors';
 
 const EMPTY_FORM = { issuer: '', product: '', last4: '', label: '' };
 export type CardForm = typeof EMPTY_FORM;
-
-const message = (error: unknown) =>
-  error instanceof ConvexError ? String(error.data) : 'Something went wrong. Please try again.';
 
 export function useCardsViewModel() {
   const cards = useQuery(api.cards.listCards);
@@ -33,7 +31,7 @@ export function useCardsViewModel() {
       if (result.ok) setForm(EMPTY_FORM);
       else setFormError(result.error);
     } catch (error) {
-      setFormError(message(error));
+      setFormError(convexErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -47,7 +45,7 @@ export function useCardsViewModel() {
       setEditing(null);
       setEditError(null);
     } catch (error) {
-      setEditError(message(error));
+      setEditError(convexErrorMessage(error));
     }
   }
 
@@ -55,7 +53,7 @@ export function useCardsViewModel() {
     loading: cards === undefined,
     cards: (cards ?? []).map((card, i, all) => ({
       ...card,
-      description: `${card.issuer} ${card.product} ··${card.last4}`,
+      description: cardName({ label: `${card.issuer} ${card.product}`, last4: card.last4 }),
       canMoveUp: i > 0,
       canMoveDown: i < all.length - 1,
       moveUp: () => moveCard({ id: card._id, direction: 'up' }),

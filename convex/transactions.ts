@@ -1,23 +1,12 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
-import type { QueryCtx, MutationCtx } from "./_generated/server";
+import { computeTotalUnits, exceedsHoldings, roundUnits } from "../features/portfolio/lib/trades";
+import { requireUser } from "./lib/session";
 import {
   insertTrade,
   listUserTransactions,
   summarisePortfolio,
 } from "./lib/transactions";
-
-/**
- * Auth guard used at the top of every query and mutation.
- * Resolves the current user's Convex ID from the session.
- * Throws "Unauthenticated" if there is no active session, short-circuiting the handler.
- */
-async function requireUser(ctx: QueryCtx | MutationCtx): Promise<string> {
-  const userId = await getAuthUserId(ctx);
-  if (!userId) throw new Error("Unauthenticated");
-  return userId;
-}
 
 /**
  * Returns all transactions belonging to the current user, sorted latest-first.
@@ -121,14 +110,9 @@ export const addSellTransaction = mutation({
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .collect();
 
-    // Net unit balance: sum BUYs, subtract SELLs
-    const totalUnits = allTransactions.reduce((sum, t) => {
-      return sum + (t.type === "BUY" ? t.units : -t.units);
-    }, 0);
-
-    const units = Math.round(args.units * 10000) / 10000;
-    // Allow a tiny epsilon over the held amount to handle floating-point rounding
-    if (units > totalUnits + 0.00001) {
+    const totalUnits = computeTotalUnits(allTransactions);
+    const units = roundUnits(args.units);
+    if (exceedsHoldings(units, totalUnits)) {
       throw new Error(
         `Insufficient units. You hold ${totalUnits.toFixed(4)} but tried to sell ${units.toFixed(4)}.`
       );

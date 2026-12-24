@@ -1,15 +1,8 @@
 import { ConvexError } from "convex/values";
+import type { PortfolioSummary } from "../../features/portfolio/lib/calculations";
+import { roundUnits, type TradeInput, type TradeType } from "../../features/portfolio/lib/trades";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-
-export type TradeType = "BUY" | "SELL";
-
-export interface TradeInput {
-  date: string;
-  priceUSD: number;
-  units: number;
-  transactionCostUSD: number;
-}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -24,7 +17,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * paths produce identical rows.
  */
 export function deriveTradeFields(input: TradeInput) {
-  const units = Math.round(input.units * 10000) / 10000;
+  const units = roundUnits(input.units);
   const investedCapitalUSD = Math.round(input.priceUSD * units * 100) / 100;
   const totalCapitalOutputUSD =
     Math.round((investedCapitalUSD + input.transactionCostUSD) * 100) / 100;
@@ -89,7 +82,7 @@ export function summarisePortfolio(
     totalCapitalOutputUSD: number;
     transactionCostUSD: number;
   }>
-) {
+): PortfolioSummary {
   return transactions.reduce(
     (acc, t) => {
       const sign = t.type === "BUY" ? 1 : -1;

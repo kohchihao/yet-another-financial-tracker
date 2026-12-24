@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { errorMessage } from "@/lib/errors";
 
 const dateFormat = new Intl.DateTimeFormat("en-SG", {
   day: "numeric",
@@ -81,7 +82,7 @@ export function ApiKeysDialog() {
       setNewKey(result.key);
       setName("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create key");
+      setError(errorMessage(err, "Could not create key"));
     } finally {
       setCreating(false);
     }

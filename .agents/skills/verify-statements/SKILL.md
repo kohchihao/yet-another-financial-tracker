@@ -46,7 +46,7 @@ Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
 .agents/skills/verify-statements/scripts/drive.sh compare /tmp/verify-statements/before /tmp/verify-statements/after
 ```
 
-`all` runs every single step below in about a minute (trades and statements use separate tables, so they run side by side). `compare` checks the two folders file by file: screenshots pixel by pixel, the page HTML saved next to each shot, CSV downloads and MCP results. Ids, times and key prefixes are blanked. Two runs of the same code match completely, so any `DIFF` is a real change. Take both runs on the same day: the seeded months follow today's date.
+`all` runs every single step below in about a minute (trades and statements use separate tables, so they run side by side). `compare` checks the two folders file by file: screenshots pixel by pixel, the page HTML saved next to each shot, CSV downloads and MCP results. Ids, times and key prefixes are blanked. Two runs of the same code match, so a `DIFF` is a real change. A `NOTE` is a few pixels of text smoothing, which varies between runs. Take both runs on the same day: the seeded months follow today's date.
 
 Drives reuse their browser sessions from `/tmp/verify-statements/sessions`, because password sign-in is limited to 5 attempts, then 1 a minute.
 

@@ -3,11 +3,14 @@
 import { useQuery } from 'convex/react';
 import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
-import { csvAmount, downloadCsv, toCsv } from '@/features/statements/lib/csv';
-import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/features/statements/lib/format';
+import { createMask } from '@/features/privacy/lib/mask';
+import { usePrivacy } from '@/features/privacy/PrivacyContext';
+import { toCsv } from '@/features/statements/lib/csv';
+import { cardName, FLAG_LABELS, formatSgd, monthLabel } from '@/features/statements/lib/format';
+import { toCsvCells, toRowView } from '@/features/statements/lib/rowView';
 import { addMonths } from '@/features/statements/lib/spending';
+import { downloadCsv } from '@/lib/downloadFile';
 
 export type ChartRange = '12m' | '6m' | 'ytd';
 export type Tone = 'good' | 'bad' | 'warn' | 'muted' | undefined;
@@ -18,12 +21,13 @@ export function useSpendingViewModel() {
   const [selectedMonth, setMonth] = useState<string>();
   const [range, setRange] = useState<ChartRange>('12m');
   const data = useQuery(api.statements.spendingDashboard, selectedMonth ? { month: selectedMonth } : {});
-  const { isPrivate, togglePrivacy } = usePrivacy();
+  const { isPrivate } = usePrivacy();
   const isMobile = useIsMobile();
 
   if (!data) return { status: 'loading' as const };
 
-  const money = (cents: number) => (isPrivate ? 'S$****' : formatSgd(cents));
+  const mask = createMask(isPrivate);
+  const money = (cents: number) => mask.sgd(formatSgd(cents));
   const { month } = data;
   const previous = addMonths(month, -1);
   const changePct = data.previousMonthCents ? (data.changeCents / data.previousMonthCents) * 100 : null;
@@ -35,14 +39,8 @@ export function useSpendingViewModel() {
   const describeRange = { '12m': 'Last 12 months', '6m': 'Last 6 months', ytd: `${month.slice(0, 4)} to date` }[range];
 
   const rows = data.rows.map((row) => ({
+    ...toRowView(row, money),
     id: row.id,
-    date: dayLabel(row.txnDate),
-    description: row.description,
-    foreign: row.foreign ? formatForeign(row.foreign) : null,
-    category: row.category,
-    card: `${row.card.label} ··${row.card.last4}`,
-    amount: money(row.amountCents),
-    isFee: row.kind !== 'purchase',
     flags: row.flags.map((flag) => ({ flag, label: FLAG_LABELS[flag] })),
   }));
 
@@ -51,8 +49,6 @@ export function useSpendingViewModel() {
     month,
     monthOptions: data.months.map((value) => ({ value, label: monthLabel(value, true) })),
     setMonth,
-    isPrivate,
-    togglePrivacy,
     kpis: {
       outgoingLabel: `Outgoing, ${monthLabel(month)}`,
       outgoing: money(data.outgoingCents),
@@ -80,7 +76,7 @@ export function useSpendingViewModel() {
       description: `${describeRange}, all cards, SGD`,
       series: data.chart.cards.map((card, i) => ({
         key: card.id,
-        name: `${card.label} ··${card.last4}`,
+        name: cardName(card),
         // Darkest grey first on light, lightest first on dark, so every card shows on both.
         theme: { light: `var(--chart-${5 - (i % 5)})`, dark: `var(--chart-${1 + (i % 5)})` },
       })),
@@ -103,16 +99,10 @@ export function useSpendingViewModel() {
         `spending-${month}.csv`,
         toCsv(
           ['Txn date', 'Description', 'Category', 'Card', 'Kind', 'Amount SGD', 'Foreign', 'Flags'],
-          data.rows.map((row) => [
-            row.txnDate,
-            row.description,
-            row.category,
-            `${row.card.label} ${row.card.last4}`,
-            row.kind,
-            csvAmount(row.amountCents),
-            row.foreign ? formatForeign(row.foreign) : '',
-            row.flags.map((flag) => FLAG_LABELS[flag]).join('; '),
-          ]),
+          data.rows.map((row) => {
+            const { card, amount, foreign, flags } = toCsvCells(row);
+            return [row.txnDate, row.description, row.category, card, row.kind, amount, foreign, flags];
+          }),
         ),
       ),
   };

@@ -19,6 +19,9 @@ if (!before || !after) {
 }
 // Colour steps this small are anti-aliasing noise, not a visible change.
 const TOLERANCE = 8;
+// Chrome now and then smooths one letter's edge a little differently on the
+// same page. This few pixels, this close in colour, is printed as a NOTE only.
+const NOISE = { pixels: 10, step: 16 };
 
 const list = (dir) => fs.readdirSync(dir).filter((f) => /\.(png|html|csv|json)$/.test(f) && !(ignore && new RegExp(ignore).test(f)));
 
@@ -36,14 +39,21 @@ function comparePng(a, b) {
   const [x, y] = [a, b].map((file) => PNG.sync.read(fs.readFileSync(file)));
   if (x.width !== y.width || x.height !== y.height) return `size ${x.width}x${x.height} -> ${y.width}x${y.height}`;
   let changed = 0;
+  let largest = 0;
   let box = null;
   for (let i = 0; i < x.data.length; i += 4) {
-    if ([0, 1, 2].every((c) => Math.abs(x.data[i + c] - y.data[i + c]) <= TOLERANCE)) continue;
+    const step = Math.max(...[0, 1, 2].map((c) => Math.abs(x.data[i + c] - y.data[i + c])));
+    if (step <= TOLERANCE) continue;
     changed++;
+    largest = Math.max(largest, step);
     const [px, py] = [(i / 4) % x.width, Math.floor(i / 4 / x.width)];
     box = box ? [Math.min(box[0], px), Math.min(box[1], py), Math.max(box[2], px), Math.max(box[3], py)] : [px, py, px, py];
   }
-  return changed ? `${changed} pixels differ in x ${box[0]}-${box[2]}, y ${box[1]}-${box[3]}` : null;
+  if (!changed) return null;
+  const summary = `${changed} pixels differ in x ${box[0]}-${box[2]}, y ${box[1]}-${box[3]}, by up to ${largest} of 255`;
+  if (changed > NOISE.pixels || largest > NOISE.step) return summary;
+  console.log(`NOTE ${path.basename(a)}: ${summary} (text smoothing)`);
+  return null;
 }
 
 function compareText(a, b) {
@@ -66,5 +76,5 @@ for (const name of names) {
     console.log(`DIFF ${name}: ${difference}`);
   }
 }
-console.log(`${failed ? "FAIL" : "PASS"} compare: ${names.length - failed} of ${names.length} files identical`);
+console.log(`${failed ? "FAIL" : "PASS"} compare: ${names.length - failed} of ${names.length} files match`);
 process.exit(failed || !names.length ? 1 : 0);

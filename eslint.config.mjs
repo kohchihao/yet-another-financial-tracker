@@ -9,7 +9,7 @@ const uiPackages = ["react", "react-dom", "convex/react", "next/navigation", "re
 }));
 const featuresOutsideLib = {
   // "features/shell/x", or "../../shell/x" from inside features/*/lib.
-  regex: "features/(?![^/]+/lib/)|^\\.\\./\\.\\./(?!\\.\\./)[^/]+/(?!lib/)",
+  regex: "features/(?![^/]+/lib/)|^\\.\\./\\.\\./(?!\\.\\./|features/|lib/)[^/]+/(?!lib/)",
   message: "Only features/*/lib may be imported here, because Convex bundles it.",
 };
 const uiFolders = {

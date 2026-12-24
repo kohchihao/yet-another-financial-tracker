@@ -1,6 +1,7 @@
 'use client';
 
 import { api } from '@/convex/_generated/api';
+import { errorMessage } from '@/lib/errors';
 import { useAction } from 'convex/react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -32,7 +33,7 @@ export function usePrice(): PriceState {
       setFetchedPrice(result.priceUSD);
       setFetchedAt(result.fetchedAt);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to fetch price');
+      setError(errorMessage(e, 'Failed to fetch price'));
     } finally {
       setIsLoading(false);
     }
