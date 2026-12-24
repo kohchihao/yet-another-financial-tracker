@@ -1,4 +1,4 @@
-import { OUTGOING_KINDS, type Category, type RowKind } from "./schema";
+import { isFeeKind, isOutgoingKind, type Category, type RowKind } from "./schema";
 
 export type SpendRow = {
   txnDate: string;
@@ -22,15 +22,13 @@ export type SpendingSummary = {
   feesCents: number;
 };
 
-const OUTGOING = new Set<RowKind>(OUTGOING_KINDS);
-
 export function addMonths(month: string, delta: number): string {
   const [y, m] = month.split("-").map(Number);
   const index = y * 12 + (m - 1) + delta;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
-export const isOutgoing = (row: SpendRow) => !row.excluded && OUTGOING.has(row.kind);
+export const isOutgoing = (row: SpendRow) => !row.excluded && isOutgoingKind(row.kind);
 
 /** Outgoing cents per card for each of `months` (the stacked chart), by transaction month. */
 export function outgoingByCard(rows: SpendRow[], months: string[]) {
@@ -59,7 +57,7 @@ export function spendingSummary(rows: SpendRow[], month: string): SpendingSummar
     if (rowMonth !== month) continue;
     byCategory[row.category] = (byCategory[row.category] ?? 0) + row.amountCents;
     byCard[row.cardId] = (byCard[row.cardId] ?? 0) + row.amountCents;
-    if (row.kind !== "purchase") feesCents += row.amountCents;
+    if (isFeeKind(row.kind)) feesCents += row.amountCents;
   }
 
   const outgoingCents = byMonth.get(month) ?? 0;

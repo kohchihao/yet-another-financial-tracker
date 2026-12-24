@@ -7,11 +7,10 @@ const uiPackages = ["react", "react-dom", "convex/react", "next/navigation", "re
   name,
   message: "lib/ and features/*/lib are plain functions with no React. Put this in a component or hook.",
 }));
-const featuresOutsideLib = {
-  // "features/shell/x", or "../../shell/x" from inside features/*/lib.
-  regex: "features/(?![^/]+/lib/)|^\\.\\./\\.\\./(?!\\.\\./|features/|lib/)[^/]+/(?!lib/)",
-  message: "Only features/*/lib may be imported here, because Convex bundles it.",
-};
+const onlyLibMessage = "Only features/*/lib may be imported here, because Convex bundles it.";
+const featuresOutsideLib = { regex: "features/(?![^/]+/lib/)", message: onlyLibMessage };
+// The same rule for a relative path between features: "../../shell/navItems".
+const siblingOutsideLib = { regex: "^\\.\\./\\.\\./(?!\\.\\./)[^/]+/(?!lib/)", message: onlyLibMessage };
 const uiFolders = {
   regex: "^(@|\\.\\.?)/(.*/)?(components|hooks)/",
   message: "lib/, features/*/lib and convex/ can't use components or hooks.",
@@ -27,9 +26,18 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["convex/**", "lib/**", "features/*/lib/**"],
+    files: ["convex/**", "lib/**"],
     rules: {
       "no-restricted-imports": ["error", { paths: uiPackages, patterns: [featuresOutsideLib, uiFolders] }],
+    },
+  },
+  {
+    files: ["features/*/lib/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: uiPackages, patterns: [featuresOutsideLib, siblingOutsideLib, uiFolders] },
+      ],
     },
   },
   // Override default ignores of eslint-config-next.

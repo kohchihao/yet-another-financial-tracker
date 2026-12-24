@@ -1,6 +1,6 @@
 import { csvAmount } from "./csv";
 import { cardName, dayLabel, FLAG_LABELS, formatForeign } from "./format";
-import { OUTGOING_KINDS, type Category, type Flag, type RowKind } from "./schema";
+import { isFeeKind, type Category, type Flag, type RowKind } from "./schema";
 
 /** The parts of a statement row that Spending and Transactions both show. */
 export interface StatementRow {
@@ -14,9 +14,6 @@ export interface StatementRow {
   flags: Flag[];
 }
 
-/** Fees and interest: money out that isn't a purchase. */
-const isFee = (kind: RowKind) => kind !== "purchase" && (OUTGOING_KINDS as readonly RowKind[]).includes(kind);
-
 /** Display text for one row. `money` formats cents, and hides them in privacy mode. */
 export const toRowView = (row: StatementRow, money: (cents: number) => string) => ({
   date: dayLabel(row.txnDate),
@@ -25,7 +22,7 @@ export const toRowView = (row: StatementRow, money: (cents: number) => string) =
   category: row.category,
   card: cardName(row.card),
   amount: money(row.amountCents),
-  isFee: isFee(row.kind),
+  isFee: isFeeKind(row.kind),
 });
 
 /** The cells both CSV exports share; each page picks its own columns and order. */

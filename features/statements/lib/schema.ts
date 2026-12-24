@@ -22,6 +22,10 @@ export const INCOMING_KINDS = ["payment", "refund", "cashback"] as const;
 export const ROW_KINDS = [...OUTGOING_KINDS, ...INCOMING_KINDS] as const;
 export type RowKind = (typeof ROW_KINDS)[number];
 
+export const isOutgoingKind = (kind: RowKind) => (OUTGOING_KINDS as readonly RowKind[]).includes(kind);
+/** Fees and interest: money out that isn't a purchase. */
+export const isFeeKind = (kind: RowKind) => isOutgoingKind(kind) && kind !== "purchase";
+
 export const FLAGS = ["fx_fee", "new_merchant", "price_up", "possible_duplicate"] as const;
 export type Flag = (typeof FLAGS)[number];
 
