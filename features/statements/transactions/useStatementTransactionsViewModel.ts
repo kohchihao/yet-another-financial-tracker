@@ -1,151 +1,77 @@
-'use client';
+"use client";
 
-import { useConvex, useMutation, useQuery } from 'convex/react';
-import { useState } from 'react';
-import { api } from '@/convex/_generated/api';
-import type { Id } from '@/convex/_generated/dataModel';
-import { createMask } from '@/features/privacy/lib/mask';
-import { usePrivacy } from '@/features/privacy/PrivacyContext';
-import { toCsv } from '@/features/statements/lib/csv';
-import { cardName, dayLabel, FLAG_LABELS, formatSgd, monthLabel, periodLabel } from '@/features/statements/lib/format';
-import { toCsvCells, toRowView } from '@/features/statements/lib/rowView';
-import { CATEGORIES, type Category, type RowKind } from '@/features/statements/lib/schema';
-import { downloadCsv } from '@/lib/downloadFile';
-import { convexErrorMessage } from '@/lib/errors';
+import { useConvex, useQuery } from "convex/react";
+import { useState } from "react";
+import { api } from "@/convex/_generated/api";
+import { createMask } from "@/features/privacy/lib/mask";
+import { usePrivacy } from "@/features/privacy/PrivacyContext";
+import { dayLabel, FLAG_LABELS, formatSgd } from "@/features/statements/lib/format";
+import { toRowView } from "@/features/statements/lib/rowView";
+import { CATEGORIES, type Category } from "@/features/statements/lib/schema";
+import { downloadCsv } from "@/lib/downloadFile";
+import {
+  categoryOptions,
+  exportFilename,
+  filterOptions,
+  KIND_LABELS,
+  plural,
+  SORTS,
+  statementView,
+  transactionsCsv,
+} from "./transactionsView";
+import { useRowActions } from "./useRowActions";
+import { useTransactionFilters, type SortKey } from "./useTransactionFilters";
 
-export type Sort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
-export type SortKey = 'date' | 'amount';
-
-// `label` is the desktop caption, `short` the mobile sort chip.
-const SORTS: { value: Sort; label: string; short: string }[] = [
-  { value: 'date_desc', label: 'Sorted by date, newest first', short: 'Newest first' },
-  { value: 'date_asc', label: 'Sorted by date, oldest first', short: 'Oldest first' },
-  { value: 'amount_desc', label: 'Sorted by amount, largest first', short: 'Largest first' },
-  { value: 'amount_asc', label: 'Sorted by amount, smallest first', short: 'Smallest first' },
-];
-
-const KIND_LABELS: Record<RowKind, string> = {
-  purchase: 'Purchase',
-  fee: 'Fee',
-  interest: 'Interest',
-  payment: 'Payment',
-  refund: 'Refund',
-  cashback: 'Cashback',
-};
-
-const NO_FILTERS = { search: '', month: '', cardId: '', statementId: '', category: '', flaggedOnly: false };
-type Filters = typeof NO_FILTERS;
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The loaded view model. Components take the part they show, for example `TransactionsView["pager"]`. */
+export type TransactionsView = Extract<ReturnType<typeof useStatementTransactionsViewModel>, { rows: unknown }>;
+export type TransactionRow = TransactionsView["rows"][number];
 
 export function useStatementTransactionsViewModel() {
-  const [filters, setFilters] = useState(NO_FILTERS);
-  const [sort, setSort] = useState<Sort>('date_desc');
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Id<'spendRows'>[]>([]);
-  const [applyToMerchant, setApplyToMerchant] = useState(false);
-  const [bulkCategory, setBulkCategory] = useState<Category | ''>('');
-  const [notice, setNotice] = useState<string | null>(null);
-  const { isPrivate } = usePrivacy();
   const convex = useConvex();
-  const saveCategory = useMutation(api.statements.setCategory);
-  const setExcluded = useMutation(api.statements.setExcluded);
-  const dismissFlag = useMutation(api.statements.dismissFlag);
+  const mask = createMask(usePrivacy().isPrivate);
+  const actions = useRowActions();
+  // A new filter, sort or page starts with nothing selected.
+  const { args, page, goTo, toggleSort, ...filters } = useTransactionFilters(() => actions.setSelected([]));
 
-  const args = {
-    month: filters.month || undefined,
-    cardId: (filters.cardId || undefined) as Id<'cards'> | undefined,
-    statementId: (filters.statementId || undefined) as Id<'statements'> | undefined,
-    category: (filters.category || undefined) as Category | undefined,
-    flaggedOnly: filters.flaggedOnly || undefined,
-    search: filters.search.trim() || undefined,
-    sort,
-  };
   const result = useQuery(api.statements.transactions, { ...args, page });
   // Keep the last result on screen while the next filter or page loads.
   const [last, setLast] = useState(result);
   if (result !== undefined && result !== last) setLast(result);
   const data = result ?? last;
-  if (!data) return { status: 'loading' as const };
+  if (!data) return { status: "loading" as const };
 
-  const mask = createMask(isPrivate);
   const money = (cents: number) => mask.sgd(formatSgd(cents));
-  // A new filter, sort or page starts with nothing selected.
-  const goTo = (p: number) => {
-    setPage(p);
-    setSelected([]);
-  };
-  const filter = (patch: Partial<Filters>) => {
-    setFilters((f) => ({ ...f, ...patch }));
-    goTo(1);
-  };
-  const sortBy = (value: Sort) => {
-    setSort(value);
-    goTo(1);
-  };
-  async function run(action: () => Promise<string | null>) {
-    try {
-      setNotice(await action());
-    } catch (error) {
-      setNotice(convexErrorMessage(error));
-    }
-  }
-
-  const cardNames = new Map(data.cards.map((card) => [card.id, cardName(card)]));
-  const details = data.statement;
-  const difference = details ? details.importedTotalCents - details.printedTotalCents : 0;
+  const { sort } = filters;
+  const { selected, setSelected } = actions;
 
   const rows = data.rows.map((row) => ({
     ...toRowView(row, money),
     id: row.id,
-    posted: row.postDate ? dayLabel(row.postDate) : '—',
+    posted: row.postDate ? dayLabel(row.postDate) : "—",
     merchant: row.merchantKey,
     type: KIND_LABELS[row.kind],
     excluded: row.excluded,
     flags: row.flags.map((flag) => ({
       flag,
       label: FLAG_LABELS[flag],
-      dismiss: () =>
-        run(async () => {
-          await dismissFlag({ id: row.id, flag });
-          return null;
-        }),
+      dismiss: () => actions.dismissFlag(row.id, flag),
     })),
     isSelected: selected.includes(row.id),
-    toggleSelected: () =>
-      setSelected((ids) => (ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id])),
+    toggleSelected: () => actions.toggleSelected(row.id),
     /** Each opened category menu starts with "apply to merchant" unticked. */
-    onCategoryMenu: (open: boolean) => open && setApplyToMerchant(false),
-    chooseCategory: (category: Category) =>
-      run(async () => {
-        const { updated } = await saveCategory({ ids: [row.id], category, applyToMerchant });
-        return applyToMerchant
-          ? `${row.merchantKey} is now ${category}: ${plural(updated, 'row')} changed, and agents will use it on future imports.`
-          : null;
-      }),
-    toggleExcluded: () =>
-      run(async () => {
-        await setExcluded({ id: row.id, excluded: !row.excluded });
-        return null;
-      }),
+    onCategoryMenu: (open: boolean) => open && actions.setApplyToMerchant(false),
+    chooseCategory: (category: Category) => actions.chooseCategory(row, category),
+    toggleExcluded: () => actions.setExcluded(row.id, !row.excluded),
   }));
+  const allSelected = rows.length > 0 && rows.every((row) => row.isSelected);
 
   return {
-    status: data.hasStatements ? ('ready' as const) : ('empty' as const),
-    subtitle: details
-      ? 'Every row of one statement, payments and refunds included.'
-      : `Outgoing from ${plural(data.cards.length, 'card')}. Payments and refunds are left out.`,
-    /** The selected statement, to check against the original file. */
-    statement: details && {
-      file: details.filename ?? 'No file name saved',
-      period: periodLabel(details.periodStart, details.periodEnd),
-      rows: String(details.rowCount),
-      importedTotal: money(details.importedTotalCents),
-      // A sheet backfill's total was added up from its rows, so comparing the two proves nothing.
-      printedTotal: details.sourceKind === 'pdf' ? money(details.printedTotalCents) : null,
-      matches: difference === 0,
-      difference: money(difference),
-    },
+    status: data.hasStatements ? ("ready" as const) : ("empty" as const),
+    subtitle: data.statement
+      ? "Every row of one statement, payments and refunds included."
+      : `Outgoing from ${plural(data.cards.length, "card")}. Payments and refunds are left out.`,
+    /** Set while filtered by one statement. */
+    statement: data.statement && statementView(data.statement, money),
     kpis: {
       shown: money(data.shownCents),
       rows: String(data.total),
@@ -154,64 +80,40 @@ export function useStatementTransactionsViewModel() {
       flagged: `${data.flaggedCount} flagged`,
       hasFlagged: data.flaggedCount > 0,
     },
-    summary: { rows: plural(data.total, 'row'), total: money(data.shownCents) },
+    summary: { rows: plural(data.total, "row"), total: money(data.shownCents) },
 
-    filters,
-    setSearch: (search: string) => filter({ search }),
-    // A statement already is one card and period, so it and Month/Card replace each other.
-    setMonth: (month: string) => filter({ month, statementId: '' }),
-    setCard: (cardId: string) => filter({ cardId, statementId: '' }),
-    setStatement: (statementId: string) => filter({ statementId, month: '', cardId: '' }),
-    setCategory: (category: string) => filter({ category }),
-    setFlaggedOnly: (flaggedOnly: boolean) => filter({ flaggedOnly }),
-    clearFilters: () => filter(NO_FILTERS),
-    monthOptions: [
-      { value: '', label: 'All months' },
-      ...data.months.map((value) => ({ value, label: monthLabel(value, true) })),
-    ],
-    cardOptions: [
-      { value: '', label: 'All cards' },
-      ...data.cards.map((card) => ({ value: card.id as string, label: cardNames.get(card.id)! })),
-    ],
-    statementOptions: [
-      { value: '', label: 'All statements' },
-      ...data.statements.map(({ id, cardId, month }) => ({
-        value: id as string,
-        label: `${monthLabel(month, true)} · ${cardNames.get(cardId) ?? ''}`,
-      })),
-    ],
-    categoryOptions: [{ value: '', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))],
-    categories: CATEGORIES,
-
-    sort,
-    sortOptions: SORTS.map(({ value, short }) => ({ value, label: short })),
-    sortLabel: SORTS.find((s) => s.value === sort)!.label,
-    setSort: sortBy,
-    /** Header click: newest/largest first, then flips. */
-    toggleSort: (key: SortKey) => sortBy(sort === `${key}_desc` ? `${key}_asc` : `${key}_desc`),
-    sortDirection: (key: SortKey) => (sort.startsWith(key) ? (sort.endsWith('asc') ? 'asc' : 'desc') : null),
+    filters: {
+      ...filters,
+      ...filterOptions(data),
+      sortOptions: SORTS.map(({ value, short }) => ({ value, label: short })),
+      sortLabel: SORTS.find((s) => s.value === sort)!.label,
+    },
+    sorting: {
+      toggle: toggleSort,
+      direction: (key: SortKey) => (sort.startsWith(key) ? (sort.endsWith("asc") ? "asc" : "desc") : null),
+    },
 
     rows,
-    applyToMerchant,
-    setApplyToMerchant,
-    notice,
-    dismissNotice: () => setNotice(null),
+    categoryMenu: {
+      categories: CATEGORIES,
+      applyToMerchant: actions.applyToMerchant,
+      setApplyToMerchant: actions.setApplyToMerchant,
+    },
+    notice: actions.notice,
+    dismissNotice: actions.dismissNotice,
 
-    allSelected: rows.length > 0 && rows.every((row) => row.isSelected),
-    toggleAll: () => setSelected(rows.every((row) => row.isSelected) ? [] : rows.map((row) => row.id)),
+    selection: {
+      allSelected,
+      toggleAll: () => setSelected(allSelected ? [] : rows.map((row) => row.id)),
+    },
     bulk: {
       count: selected.length,
-      label: `${plural(selected.length, 'row')} selected`,
-      category: bulkCategory,
-      setCategory: (category: string) => setBulkCategory(category as Category | ''),
-      canApply: bulkCategory !== '',
-      apply: () =>
-        run(async () => {
-          if (!bulkCategory) return null;
-          const { updated } = await saveCategory({ ids: selected, category: bulkCategory });
-          setSelected([]);
-          return `${plural(selected.length, 'row')} set to ${bulkCategory} (${updated} changed).`;
-        }),
+      label: `${plural(selected.length, "row")} selected`,
+      category: actions.bulkCategory as string,
+      categoryOptions: categoryOptions("Set category…"),
+      setCategory: (category: string) => actions.setBulkCategory(category as Category | ""),
+      canApply: actions.bulkCategory !== "",
+      apply: actions.applyBulkCategory,
       clear: () => setSelected([]),
     },
 
@@ -225,25 +127,8 @@ export function useStatementTransactionsViewModel() {
     },
 
     exportCsv: async () => {
-      const statement = data.statements.find(({ id }) => id === args.statementId);
-      const last4 = data.cards.find(({ id }) => id === statement?.cardId)?.last4;
-      const suffix = statement ? `-statement-${last4}-${statement.month}` : args.month ? `-${args.month}` : '';
       const all = await convex.query(api.statements.exportTransactions, args);
-      if (!all) return;
-      downloadCsv(
-        `transactions${suffix}.csv`,
-        toCsv(
-          ['Txn date', 'Post date', 'Description', 'Category', 'Type', 'Card', 'Amount SGD', 'Foreign', 'Flags', 'Excluded'],
-          all.map((row) => {
-            const { card, amount, foreign, flags } = toCsvCells(row);
-            const excluded = row.excluded ? 'yes' : '';
-            return [
-              row.txnDate, row.postDate ?? '', row.description, row.category, KIND_LABELS[row.kind],
-              card, amount, foreign, flags, excluded,
-            ];
-          }),
-        ),
-      );
+      if (all) downloadCsv(exportFilename(data, args), transactionsCsv(all));
     },
   };
 }

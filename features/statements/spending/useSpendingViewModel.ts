@@ -6,6 +6,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { api } from '@/convex/_generated/api';
 import { createMask } from '@/features/privacy/lib/mask';
 import { usePrivacy } from '@/features/privacy/PrivacyContext';
+import type { Tone } from '@/features/statements/components/tone';
 import { toCsv } from '@/features/statements/lib/csv';
 import { cardName, FLAG_LABELS, formatSgd, monthLabel } from '@/features/statements/lib/format';
 import { toCsvCells, toRowView } from '@/features/statements/lib/rowView';
@@ -13,9 +14,12 @@ import { addMonths } from '@/features/statements/lib/spending';
 import { downloadCsv } from '@/lib/downloadFile';
 
 export type ChartRange = '12m' | '6m' | 'ytd';
-export type Tone = 'good' | 'bad' | 'warn' | 'muted' | undefined;
+/** The loaded view model. Components take the part they show, for example `SpendingView["kpis"]`. */
+export type SpendingView = Extract<ReturnType<typeof useSpendingViewModel>, { kpis: unknown }>;
 
 const LATEST_ROWS = 8;
+
+const toneIf = (condition: boolean, tone: Tone): Tone | undefined => (condition ? tone : undefined);
 
 export function useSpendingViewModel() {
   const [selectedMonth, setMonth] = useState<string>();
@@ -46,9 +50,11 @@ export function useSpendingViewModel() {
 
   return {
     status: data.hasStatements ? ('ready' as const) : ('empty' as const),
-    month,
-    monthOptions: data.months.map((value) => ({ value, label: monthLabel(value, true) })),
-    setMonth,
+    month: {
+      value: month,
+      options: data.months.map((value) => ({ value, label: monthLabel(value, true) })),
+      set: setMonth,
+    },
     kpis: {
       outgoingLabel: `Outgoing, ${monthLabel(month)}`,
       outgoing: money(data.outgoingCents),
@@ -58,16 +64,16 @@ export function useSpendingViewModel() {
         changePct === null || isPrivate
           ? null
           : `${changePct > 0 ? '+' : changePct < 0 ? '−' : ''}${Math.abs(changePct).toFixed(1)}%`,
-      changeTone: (data.changeCents < 0 ? 'good' : data.changeCents > 0 ? 'bad' : undefined) as Tone,
+      changeTone: toneIf(data.changeCents < 0, 'good') ?? toneIf(data.changeCents > 0, 'bad'),
       shortVs: `vs ${monthLabel(previous)}`,
       average: data.twelveMonthAvgCents === null ? '—' : money(data.twelveMonthAvgCents),
       topCategory: data.topCategory?.category ?? '—',
       topCategoryAmount: data.topCategory ? money(data.topCategory.cents) : null,
       fees: money(data.feesCents),
-      feesTone: (data.feesCents > 0 ? 'bad' : undefined) as Tone,
+      feesTone: toneIf(data.feesCents > 0, 'bad'),
       flagged: data.flaggedCount === 0 ? 'Nothing flagged' : `${data.flaggedCount} flagged charge${data.flaggedCount === 1 ? '' : 's'}`,
       flaggedShort: `${data.flaggedCount} flagged`,
-      flaggedTone: (data.flaggedCount > 0 ? 'warn' : 'muted') as Tone,
+      flaggedTone: toneIf(data.flaggedCount > 0, 'warn') ?? 'muted',
       imported: `${data.statementsImported} of ${data.cardCount} card${data.cardCount === 1 ? '' : 's'}`,
     },
     chart: {
@@ -90,20 +96,22 @@ export function useSpendingViewModel() {
       tick: isMobile && points.length > 6 ? (label: string) => label[0] : undefined,
       showValues: !isPrivate,
     },
-    rowsTitle: `Transactions · ${monthLabel(month, true)}`,
-    latestRows: rows.slice(0, LATEST_ROWS),
-    rowsFooter: `Showing ${Math.min(LATEST_ROWS, rows.length)} of ${rows.length} · outgoing only · refunds and payments hidden`,
-    canExport: data.rows.length > 0,
-    exportCsv: () =>
-      downloadCsv(
-        `spending-${month}.csv`,
-        toCsv(
-          ['Txn date', 'Description', 'Category', 'Card', 'Kind', 'Amount SGD', 'Foreign', 'Flags'],
-          data.rows.map((row) => {
-            const { card, amount, foreign, flags } = toCsvCells(row);
-            return [row.txnDate, row.description, row.category, card, row.kind, amount, foreign, flags];
-          }),
+    latest: {
+      title: `Transactions · ${monthLabel(month, true)}`,
+      rows: rows.slice(0, LATEST_ROWS),
+      footer: `Showing ${Math.min(LATEST_ROWS, rows.length)} of ${rows.length} · outgoing only · refunds and payments hidden`,
+      canExport: data.rows.length > 0,
+      exportCsv: () =>
+        downloadCsv(
+          `spending-${month}.csv`,
+          toCsv(
+            ['Txn date', 'Description', 'Category', 'Card', 'Kind', 'Amount SGD', 'Foreign', 'Flags'],
+            data.rows.map((row) => {
+              const { card, amount, foreign, flags } = toCsvCells(row);
+              return [row.txnDate, row.description, row.category, card, row.kind, amount, foreign, flags];
+            }),
+          ),
         ),
-      ),
+    },
   };
 }
