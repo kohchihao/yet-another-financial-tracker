@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
-import { planBackfill } from "../lib/statements/sheet";
-import { FIXTURE } from "../lib/statements/sheet.fixture";
+import { planBackfill } from "../features/statements/lib/sheet";
+import { FIXTURE } from "../features/statements/lib/sheet.fixture";
 import { internal } from "./_generated/api";
 import schema from "./schema";
 

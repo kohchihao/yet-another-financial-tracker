@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import type { Flag } from '@/lib/statements/schema';
+import type { Flag } from '@/features/statements/lib/schema';
 
 const TONE: Record<Flag, string> = {
   price_up: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',

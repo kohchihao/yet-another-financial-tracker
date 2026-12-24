@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
-import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';
-import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/lib/statements/format';
-import { addMonths } from '@/lib/statements/spending';
+import { csvAmount, downloadCsv, toCsv } from '@/features/statements/lib/csv';
+import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel } from '@/features/statements/lib/format';
+import { addMonths } from '@/features/statements/lib/spending';
 
 export type ChartRange = '12m' | '6m' | 'ytd';
 export type Tone = 'good' | 'bad' | 'warn' | 'muted' | undefined;

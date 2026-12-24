@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
-import type { StatementInput } from "../lib/statements/schema";
+import type { StatementInput } from "../features/statements/lib/schema";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { apiKeyScope } from "./lib/apiKeys";

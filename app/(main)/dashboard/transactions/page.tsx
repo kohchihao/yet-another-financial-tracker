@@ -1,5 +1,5 @@
-import { TransactionsPage } from '@/components/statements/TransactionsPage';
+import { StatementTransactionsPage } from '@/features/statements/transactions/StatementTransactionsPage';
 
 export default function Transactions() {
-  return <TransactionsPage />;
+  return <StatementTransactionsPage />;
 }

@@ -3,7 +3,7 @@ import { zodToConvex } from "convex-helpers/server/zod4";
 import { ConvexError, v, type Infer } from "convex/values";
 import { z } from "zod";
 import { todayInAppTimeZone } from "../lib/mcp/dates";
-import { deriveFlags, type FlagRow } from "../lib/statements/flags";
+import { deriveFlags, type FlagRow } from "../features/statements/lib/flags";
 import {
   CATEGORIES,
   FLAGS,
@@ -13,9 +13,9 @@ import {
   type Flag,
   type RowKind,
   type StatementInput,
-} from "../lib/statements/schema";
-import { addMonths, isOutgoing, outgoingByCard, spendingSummary } from "../lib/statements/spending";
-import { validateStatement, type ParsedRow } from "../lib/statements/validate";
+} from "../features/statements/lib/schema";
+import { addMonths, isOutgoing, outgoingByCard, spendingSummary } from "../features/statements/lib/spending";
+import { validateStatement, type ParsedRow } from "../features/statements/lib/validate";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,

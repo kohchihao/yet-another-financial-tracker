@@ -1,4 +1,4 @@
-import { SpendingPage } from '@/components/statements/SpendingPage';
+import { SpendingPage } from '@/features/statements/spending/SpendingPage';
 
 export default function Spending() {
   return <SpendingPage />;

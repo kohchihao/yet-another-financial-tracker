@@ -23,7 +23,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { planBackfill, type PlannedStatement } from "../lib/statements/sheet";
+import { planBackfill, type PlannedStatement } from "../features/statements/lib/sheet";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_EMAIL = "verify-statements@localhost";

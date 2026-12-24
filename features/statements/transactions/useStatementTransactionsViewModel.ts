@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { usePrivacy } from '@/features/privacy/PrivacyContext';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
-import { csvAmount, downloadCsv, toCsv } from '@/lib/statements/csv';
-import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel, periodLabel } from '@/lib/statements/format';
-import { CATEGORIES, OUTGOING_KINDS, type Category, type RowKind } from '@/lib/statements/schema';
+import { csvAmount, downloadCsv, toCsv } from '@/features/statements/lib/csv';
+import { dayLabel, FLAG_LABELS, formatForeign, formatSgd, monthLabel, periodLabel } from '@/features/statements/lib/format';
+import { CATEGORIES, OUTGOING_KINDS, type Category, type RowKind } from '@/features/statements/lib/schema';
 
 export type Sort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
 export type SortKey = 'date' | 'amount';
@@ -38,7 +38,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const message = (error: unknown) =>
   error instanceof ConvexError ? String(error.data) : 'Something went wrong. Please try again.';
 
-export function useTransactionsViewModel() {
+export function useStatementTransactionsViewModel() {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [sort, setSort] = useState<Sort>('date_desc');
   const [page, setPage] = useState(1);

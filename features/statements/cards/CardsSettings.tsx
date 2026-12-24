@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useCardsViewModel, type CardForm } from '@/hooks/useCardsViewModel';
+import { useCardsViewModel, type CardForm } from './useCardsViewModel';
 
 const FIELDS: { field: keyof CardForm; label: string; placeholder: string; inputMode?: 'numeric' }[] = [
   { field: 'issuer', label: 'Issuer', placeholder: 'UOB' },

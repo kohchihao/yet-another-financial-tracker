@@ -15,9 +15,9 @@ import {
 } from '@/components/ui/chart';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { useSpendingViewModel, type ChartRange, type Tone } from '@/hooks/useSpendingViewModel';
+import { useSpendingViewModel, type ChartRange, type Tone } from './useSpendingViewModel';
 import { cn } from '@/lib/utils';
-import { FlagPill } from './FlagPill';
+import { FlagPill } from '@/features/statements/components/FlagPill';
 
 type Ready = Extract<ReturnType<typeof useSpendingViewModel>, { kpis: unknown }>;
 

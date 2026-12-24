@@ -15,12 +15,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useTransactionsViewModel, type SortKey } from '@/hooks/useTransactionsViewModel';
+import { useStatementTransactionsViewModel, type SortKey } from './useStatementTransactionsViewModel';
 import { cn } from '@/lib/utils';
-import { FlagPill } from './FlagPill';
-import { NoStatements, PrivacyButton, TONE } from './SpendingPage';
+import { FlagPill } from '@/features/statements/components/FlagPill';
+import { NoStatements, PrivacyButton, TONE } from '@/features/statements/spending/SpendingPage';
 
-type Vm = Extract<ReturnType<typeof useTransactionsViewModel>, { rows: unknown }>;
+type Vm = Extract<ReturnType<typeof useStatementTransactionsViewModel>, { rows: unknown }>;
 type Row = Vm['rows'][number];
 
 function Select<T extends string>({
@@ -353,8 +353,8 @@ function Pager({ vm }: { vm: Vm }) {
   );
 }
 
-export function TransactionsPage() {
-  const vm = useTransactionsViewModel();
+export function StatementTransactionsPage() {
+  const vm = useStatementTransactionsViewModel();
   if (vm.status === 'loading') return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
   if (vm.status === 'empty') {
     return (
