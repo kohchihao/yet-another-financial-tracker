@@ -15,7 +15,6 @@ export interface UseMetricsResult {
       }
     | undefined;
   metrics: Metrics | null;
-  isLoading: boolean;
 }
 
 export function useMetrics(effectivePrice: number | null): UseMetricsResult {
@@ -29,6 +28,5 @@ export function useMetrics(effectivePrice: number | null): UseMetricsResult {
   return {
     summary,
     metrics,
-    isLoading: summary === undefined,
   };
 }

@@ -93,7 +93,7 @@ Stateless Streamable HTTP MCP server exposing 11 tools (4 CSPX, 7 statement) and
 Shared authenticated layout with desktop sidebar, mobile navigation sheet, top header title, theme toggle, user menu, and privacy mode (masks monetary figures across pages).
 
 - **Routes and layout:** `app/layout.tsx`, `app/(main)/layout.tsx`, `app/globals.css`
-- **UI:** `components/app-sidebar.tsx`, `components/site-header.tsx`, `components/page-title.tsx`, `components/nav-items.ts`, `components/nav-main.tsx`, `components/nav-secondary.tsx`, `components/nav-documents.tsx`, `components/nav-user.tsx`, `components/ui/`
+- **UI:** `components/app-sidebar.tsx`, `components/page-title.tsx`, `components/nav-items.ts`, `components/nav-user.tsx`, `components/ui/`
 - **State and hooks:** `context/PrivacyContext.tsx`, `hooks/use-mobile.ts`
 - **Convex:** `convex/users.ts` (`viewer`)
 - **Verification:** `.agents/skills/verify-statements/` (desktop expanded/collapsed sidebar, 390 px mobile sheet, dark mode, privacy eye)
