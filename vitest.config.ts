@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +24,8 @@ export default defineConfig({
   },
   test: {
     environment: "edge-runtime",
+    // Other checkouts of this repo.
+    exclude: [...configDefaults.exclude, ".claude/worktrees/**"],
     server: {
       deps: {
         inline: ["convex-test", "password-hash-wasm"],

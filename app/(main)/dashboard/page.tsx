@@ -1,7 +1,5 @@
-'use client';
+import { PortfolioPage } from "@/features/portfolio/PortfolioPage";
 
-import { DashboardShell } from '@/components/dashboard/DashboardShell';
-
-export default function Home() {
-  return <DashboardShell />;
+export default function Page() {
+  return <PortfolioPage />;
 }

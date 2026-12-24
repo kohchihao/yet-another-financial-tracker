@@ -4,7 +4,7 @@
  *   npx vite-node scripts/backfill-sheet.ts -- <path/to/export.csv> [--user <userId>] [--seed-test-cards] [--dry-run] [--report <file.json>]
  *
  * Keep the CSV outside the repo; the script only reads it. Rows are mapped by
- * lib/statements/sheet.ts, grouped by Statement Month + card into statements,
+ * features/statements/lib/sheet.ts, grouped by Statement Month + card into statements,
  * and each statement goes through statements.importStatement (via
  * `npx convex run`), so it gets the same checks as an MCP import: zod schema,
  * whole cents, sign per kind, period, total, card lookup by issuer + last4
@@ -23,7 +23,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { planBackfill, type PlannedStatement } from "../lib/statements/sheet";
+import { planBackfill, type PlannedStatement } from "../features/statements/lib/sheet";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_EMAIL = "verify-statements@localhost";
@@ -47,7 +47,8 @@ function parseArgs(argv: string[]) {
     else if (!args.csv) args.csv = a;
     else fail(`unexpected argument ${a}`);
   }
-  if (!args.csv) fail("usage: backfill-sheet.ts <export.csv> [--user <userId>] [--seed-test-cards] [--dry-run] [--report <file>]");
+  if (!args.csv)
+    fail("usage: backfill-sheet.ts <export.csv> [--user <userId>] [--seed-test-cards] [--dry-run] [--report <file>]");
   return args;
 }
 
@@ -60,9 +61,15 @@ function requireLocalAnonymous() {
   } catch {
     fail(".env.local not found; run the verify-statements launch.sh first");
   }
-  const deployment = /^CONVEX_DEPLOYMENT=(.*)$/m.exec(env)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
-  if (!/^anonymous:.+/.test(deployment)) fail(`.env.local CONVEX_DEPLOYMENT='${deployment}' is not anonymous:<name>. Refusing.`);
-  if (process.env.CONVEX_DEPLOY_KEY || /^CONVEX_DEPLOY_KEY=./m.test(env)) fail("CONVEX_DEPLOY_KEY is set. Unset it. Refusing.");
+  const deployment =
+    /^CONVEX_DEPLOYMENT=(.*)$/m
+      .exec(env)?.[1]
+      ?.trim()
+      .replace(/^["']|["']$/g, "") ?? "";
+  if (!/^anonymous:.+/.test(deployment))
+    fail(`.env.local CONVEX_DEPLOYMENT='${deployment}' is not anonymous:<name>. Refusing.`);
+  if (process.env.CONVEX_DEPLOY_KEY || /^CONVEX_DEPLOY_KEY=./m.test(env))
+    fail("CONVEX_DEPLOY_KEY is set. Unset it. Refusing.");
   if (process.env.CONVEX_DEPLOYMENT && process.env.CONVEX_DEPLOYMENT !== deployment) {
     fail("CONVEX_DEPLOYMENT in the environment differs from .env.local. Refusing.");
   }
@@ -70,7 +77,12 @@ function requireLocalAnonymous() {
 }
 
 function convex(args: string[]): string {
-  return execFileSync(CONVEX, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync(CONVEX, args, {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 function run<T>(fn: string, fnArgs: object): T {
   return JSON.parse(convex(["run", fn, JSON.stringify(fnArgs)])) as T;
@@ -110,10 +122,15 @@ function main() {
     if (userId !== testUser?._id) fail("--seed-test-cards only seeds cards for the local verify-statements user");
     const dir = mkdtempSync(path.join(tmpdir(), "backfill-cards-"));
     const file = path.join(dir, "cards.jsonl");
-    writeFileSync(file, missing.map((c, i) => JSON.stringify({ userId, ...c, sortOrder: known.length + i })).join("\n") + "\n");
+    writeFileSync(
+      file,
+      missing.map((c, i) => JSON.stringify({ userId, ...c, sortOrder: known.length + i })).join("\n") + "\n",
+    );
     convex(["import", "--table", "cards", "--format", "jsonLines", "--append", "--yes", file]);
     rmSync(dir, { recursive: true });
-    console.log(`seeded ${missing.length} card(s) for ${TEST_EMAIL}: ${missing.map((c) => `${c.label} ··${c.last4}`).join(", ")}`);
+    console.log(
+      `seeded ${missing.length} card(s) for ${TEST_EMAIL}: ${missing.map((c) => `${c.label} ··${c.last4}`).join(", ")}`,
+    );
     known = run<{ cards: Card[] }>("statements:listCards", { userId }).cards;
     missing = [...sheetCards.values()].filter((c) => !known.some((k) => cardKey(k) === cardKey(c)));
   }
@@ -121,7 +138,9 @@ function main() {
   console.log(`deployment ${deployment}, user ${userId}${args.dryRun ? ", DRY RUN" : ""}`);
   console.log(`file sha256 ${plan.fileSha256}, ${plan.dataRows} data rows, ${plan.statements.length} statement groups`);
   if (missing.length > 0) {
-    console.log(`unknown cards (not created; add them in Settings > Cards): ${missing.map((c) => `${c.label} ··${c.last4}`).join(", ")}`);
+    console.log(
+      `unknown cards (not created; add them in Settings > Cards): ${missing.map((c) => `${c.label} ··${c.last4}`).join(", ")}`,
+    );
   }
 
   const results: { statement: PlannedStatement; result: ImportResult }[] = [];
@@ -139,7 +158,15 @@ function main() {
   const add = (k: string, n: number) => rowsBy.set(k, (rowsBy.get(k) ?? 0) + n);
   for (const { statement, result } of results) {
     const n = statement.payload.rows.length;
-    if (result.ok) add(result.status === "imported" ? "loaded" : result.status === "dry_run_ok" ? "dry_run_ok" : `skipped: ${result.status}`, n);
+    if (result.ok)
+      add(
+        result.status === "imported"
+          ? "loaded"
+          : result.status === "dry_run_ok"
+            ? "dry_run_ok"
+            : `skipped: ${result.status}`,
+        n,
+      );
     else if (result.error === "statement_exists") add("skipped: statement_exists", n);
     else add(`failed: ${result.error}${"reason" in result ? ` (${result.reason})` : ""}`, n);
   }
@@ -148,18 +175,26 @@ function main() {
   console.log("\nper statement (month, card, rows, signed total, derived period -> result):");
   for (const { statement: s, result } of results) {
     const p = s.payload;
-    const outcome = result.ok ? result.status : `${result.error}${"reason" in result ? `/${result.reason}` : ""}${"rows" in result && Array.isArray(result.rows) ? ` (${result.rows.length} rows out of period)` : ""}`;
-    console.log(`  ${p.statementMonth}  ${s.label.padEnd(18)} ··${p.card.last4}  ${String(p.rows.length).padStart(4)} rows  ${p.printedTotal.padStart(10)}  ${p.periodStart}..${p.periodEnd}  -> ${outcome}`);
+    const outcome = result.ok
+      ? result.status
+      : `${result.error}${"reason" in result ? `/${result.reason}` : ""}${"rows" in result && Array.isArray(result.rows) ? ` (${result.rows.length} rows out of period)` : ""}`;
+    console.log(
+      `  ${p.statementMonth}  ${s.label.padEnd(18)} ··${p.card.last4}  ${String(p.rows.length).padStart(4)} rows  ${p.printedTotal.padStart(10)}  ${p.periodStart}..${p.periodEnd}  -> ${outcome}`,
+    );
   }
   console.log("\ncategory mapping (sheet -> app, rows):");
-  for (const [k, v] of Object.entries(plan.categories).sort()) console.log(`  ${k || "(blank)"} -> ${v.mappedTo} (${v.rows})`);
+  for (const [k, v] of Object.entries(plan.categories).sort())
+    console.log(`  ${k || "(blank)"} -> ${v.mappedTo} (${v.rows})`);
   console.log("type mapping (sheet -> kind, rows):");
-  for (const [k, v] of Object.entries(plan.types).sort()) console.log(`  ${k || "(blank)"} -> ${v.mappedTo} (${v.rows})`);
+  for (const [k, v] of Object.entries(plan.types).sort())
+    console.log(`  ${k || "(blank)"} -> ${v.mappedTo} (${v.rows})`);
   console.log(`  negative Fee rows loaded as refund (fee reversal): ${plan.feeReversals}`);
   console.log("\nrows by outcome:");
   for (const [k, n] of [...rowsBy.entries()].sort()) console.log(`  ${k}: ${n}`);
   const written = results.filter((r) => r.result.ok && r.result.status === "imported");
-  console.log(`\nwrote ${written.length} statement(s), ${written.reduce((n, r) => n + r.statement.payload.rows.length, 0)} row(s)`);
+  console.log(
+    `\nwrote ${written.length} statement(s), ${written.reduce((n, r) => n + r.statement.payload.rows.length, 0)} row(s)`,
+  );
 
   if (args.report) {
     const report = {
@@ -182,7 +217,9 @@ function main() {
         periodStart: s.payload.periodStart,
         periodEnd: s.payload.periodEnd,
         sha256: s.payload.source.sha256,
-        result: result.ok ? { ok: true, status: result.status } : { ok: false, error: result.error, reason: result.reason },
+        result: result.ok
+          ? { ok: true, status: result.status }
+          : { ok: false, error: result.error, reason: result.reason },
       })),
     };
     writeFileSync(path.resolve(args.report), JSON.stringify(report, null, 2) + "\n");

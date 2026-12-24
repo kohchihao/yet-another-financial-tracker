@@ -1,8 +1,8 @@
 "use node";
 
 import { action, internalAction } from "./_generated/server";
-import { getAuthUserId } from "@convex-dev/auth/server";
 import YahooFinance from "yahoo-finance2";
+import { requireUserInAction } from "./lib/session";
 
 async function quoteCspx() {
   const quote = await new YahooFinance().quote("CSPX.L");
@@ -15,11 +15,7 @@ async function quoteCspx() {
 export const fetchCspxPrice = action({
   args: {},
   handler: async (ctx): Promise<{ priceUSD: number; currency: string; fetchedAt: number }> => {
-    // auth 2.0.0 types runQuery from convex 1.48; 1.50's action runQuery differs. Documented as supported in actions. Remove when @convex-dev/auth fixes the type.
-    const userId = await getAuthUserId(
-      ctx as unknown as Parameters<typeof getAuthUserId>[0],
-    );
-    if (!userId) throw new Error("Unauthenticated");
+    await requireUserInAction(ctx);
     return { ...(await quoteCspx()), fetchedAt: Date.now() };
   },
 });

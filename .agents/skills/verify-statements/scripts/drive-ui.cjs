@@ -7,7 +7,11 @@
  *   node drive-ui.cjs keys [dir]  AI access dialog: scope picker at 1280 and 390, Read only badge
  *   node drive-ui.cjs spending [dir]  Settings > Cards in the UI, statements over MCP, Spending page
  *   node drive-ui.cjs transactions [dir]  statements over MCP, then every Transactions page control
- *                                 (drive.sh spending/transactions empty the statement tables first)
+ *   node drive-ui.cjs portfolio [dir]  every CSPX dashboard control: add, sell, delete, CSV, price override
+ *   node drive-ui.cjs all [dir]    keys, portfolio, spending, transactions and both MCP drives in one run
+ *
+ * spending and transactions first empty the statement tables, portfolio the trades, keys the API keys. Run through
+ * drive.sh, which refuses anything but a local anonymous deployment.
  *
  * Signs in through the app's own /auth/signin proxy, the same call the
  * browser makes for GitHub, so the session lands in the httpOnly cookie.
@@ -15,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const exec = require("util").promisify(require("child_process").execFile);
 
 const evidence = process.argv[3] || process.env.VERIFY_STATEMENTS_EVIDENCE || "/tmp/verify-statements";
 const origin = process.env.VERIFY_CSPX_ORIGIN || "http://localhost:3000";
@@ -40,8 +45,23 @@ async function shot(page, name, fullPage = true) {
         (a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity,
       ),
   );
-  await page.screenshot({ path: file, fullPage });
+  // Key prefixes are random.
+  await page.screenshot({ path: file, fullPage, mask: [page.locator('[data-slot="dialog-content"] li code')] });
+  fs.writeFileSync(file.replace(/\.png$/, ".html"), await pageHtml(page));
   console.log(`shot ${file}`);
+}
+
+/** The page's markup, one tag per line, without scripts and with React's generated ids blanked, for compare.cjs. */
+async function pageHtml(page) {
+  const html = await page.evaluate(() => {
+    const body = document.body.cloneNode(true);
+    for (const el of body.querySelectorAll("script, nextjs-portal, next-route-announcer")) el.remove();
+    return `<html class="${document.documentElement.className}">${body.outerHTML}`;
+  });
+  return html
+    .replace(/(base-ui-)?(_r_\w+_|«r\w+»|:r\w+:)/gi, "RID")
+    .replace(/recharts\d+/g, "recharts")
+    .replace(/></g, ">\n<");
 }
 
 async function testSignIn(page) {
@@ -112,6 +132,17 @@ async function signedIn(browser) {
   await shot(phone, "04-mobile-sheet-390.png", false);
 }
 
+/** Opens the dashboard and values it at a fixed price, so shots don't depend on the live one. */
+async function openAtFixedPrice(page) {
+  await assertSignedInDashboard(page);
+  await page.getByText("Fetched 12:00:00 pm").waitFor({ timeout: 30_000 });
+  const override = page.getByPlaceholder("Override price...");
+  await override.fill("700");
+  await page.keyboard.press("Enter");
+  await page.getByText("override", { exact: true }).waitFor();
+  await override.blur();
+}
+
 async function openKeysDialog(page) {
   await page.getByRole("button", { name: "AI access" }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');
@@ -119,12 +150,8 @@ async function openKeysDialog(page) {
   return dialog;
 }
 
-async function keys(browser) {
-  const desktop = await browser.newContext({ viewport: DESKTOP });
-  const page = await desktop.newPage();
-  await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
-  check("test-sign-in", (await testSignIn(page)).body.value?.status === "complete");
-  await assertSignedInDashboard(page);
+async function keys({ page, phone }) {
+  await openAtFixedPrice(page);
 
   let dialog = await openKeysDialog(page);
   const picker = dialog.getByLabel("Key access");
@@ -144,9 +171,7 @@ async function keys(browser) {
   check("Read only badge on the new key", (await badge.count()) > 0);
   await shot(page, "keys-dialog-badge-1280.png", false);
 
-  const mobile = await browser.newContext({ viewport: MOBILE, isMobile: true, hasTouch: true, storageState: await desktop.storageState() });
-  const phone = await mobile.newPage();
-  await assertSignedInDashboard(phone);
+  await openAtFixedPrice(phone);
   await openKeysDialog(phone);
   await shot(phone, "keys-dialog-390.png", false);
 }
@@ -287,29 +312,76 @@ async function addCardInUi(page, card) {
   await page.getByRole("button", { name: "Add card" }).click();
 }
 
-// Each viewport signs in on its own: sharing one session's cookies between two
-// browsers breaks once one of them rotates the refresh token (access tokens last a minute).
-async function signedInPage(browser, options) {
-  const page = await (await browser.newContext(options)).newPage();
-  await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
-  const result = await testSignIn(page);
-  check(`test-sign-in-${options.viewport.width}`, result.body.value?.status === "complete", result.body.value?.userError);
-  return { page, accessToken: result.body.value.tokens.accessToken };
+// Each viewport has its own session: sharing one session's cookies between two browsers breaks
+// once one of them rotates the refresh token. Password sign-in is limited to 5 attempts, then 1 a
+// minute, so sessions (they last 5 days) are kept for the next run.
+const SESSIONS = path.join(process.env.VERIFY_STATEMENTS_EVIDENCE || "/tmp/verify-statements", "sessions");
+const openContexts = [];
+
+async function signedInPage(browser, name, options) {
+  const file = path.join(SESSIONS, `${name}.json`);
+  const cookies = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+  const context = await browser.newContext(options);
+  await context.addCookies(cookies);
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  // The dashboard shows when the live price was fetched.
+  await page.addInitScript(() => {
+    Date.prototype.toLocaleTimeString = () => "12:00:00 pm";
+  });
+  openContexts.push([file, context]);
+
+  await page.goto(`${origin}/dashboard`, { waitUntil: "networkidle", timeout: 60_000 });
+  if (new URL(page.url()).pathname === "/sign-in") {
+    let result = await testSignIn(page);
+    for (let i = 0; i < 8 && result.body.value?.status !== "complete"; i++) {
+      const { error, retryAfterMs } = result.body.value?.userError ?? {};
+      if (error !== "RATE_LIMITED") break;
+      console.log(`${name}: sign-in is rate limited, trying again in ${Math.ceil(retryAfterMs / 1000)}s`);
+      await page.waitForTimeout(retryAfterMs + 500);
+      result = await testSignIn(page);
+    }
+    check(`test-sign-in-${name}`, result.body.value?.status === "complete", result.body.value?.userError);
+  }
+  return page;
 }
 
-async function spending(browser) {
-  fs.mkdirSync(evidence, { recursive: true });
-  const desktop = await signedInPage(browser, { viewport: DESKTOP });
-  const page = desktop.page;
-  const seedKey = await createWriteKey(desktop.accessToken);
-  const { page: phone } = await signedInPage(browser, { viewport: MOBILE, isMobile: true, hasTouch: true });
-  const both = async (url, name, ready) => {
-    for (const [p, width] of [[page, 1280], [phone, 390]]) {
-      await p.goto(`${origin}${url}`, { waitUntil: "networkidle" });
-      await ready(p);
-      await shot(p, `${name}-${width}.png`);
-    }
-  };
+async function saveSessions() {
+  fs.mkdirSync(SESSIONS, { recursive: true, mode: 0o700 });
+  for (const [file, context] of openContexts) fs.writeFileSync(file, JSON.stringify(await context.cookies()), { mode: 0o600 });
+}
+
+/** A signed-in desktop and phone page. Drives that run side by side need pairs with different names. */
+async function signedInPair(browser, name) {
+  const [page, phone] = await Promise.all([
+    signedInPage(browser, `${name}-1280`, { viewport: DESKTOP }),
+    signedInPage(browser, `${name}-390`, { viewport: MOBILE, isMobile: true, hasTouch: true }),
+  ]);
+  return { page, phone };
+}
+
+/** The page's current access token (it lasts a minute), for calling Convex as the page's user. */
+async function accessToken(page) {
+  await page.goto(`${origin}/dashboard`, { waitUntil: "networkidle" });
+  const expiry = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url")).exp ?? 0;
+  const [token] = (await page.context().cookies())
+    .map(({ value }) => value)
+    .filter((value) => /^eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(value))
+    .sort((a, b) => expiry(b) - expiry(a));
+  if (!token) throw new Error("no access token cookie");
+  return token;
+}
+
+async function spending({ page, phone }) {
+  const seedKey = await createWriteKey(await accessToken(page));
+  const both = (url, name, ready) =>
+    Promise.all(
+      [[page, 1280], [phone, 390]].map(async ([p, width]) => {
+        await p.goto(`${origin}${url}`, { waitUntil: "networkidle" });
+        await ready(p);
+        await shot(p, `${name}-${width}.png`);
+      }),
+    );
 
   // Empty states.
   await both("/dashboard/spending", "01-spending-empty", (p) => p.getByText("No statements yet").waitFor());
@@ -413,12 +485,6 @@ async function spending(browser) {
   await waitForSpending(phone);
   await shot(phone, "15-spending-dark-390.png");
   for (const p of [page, phone]) await p.evaluate(() => localStorage.setItem("theme", "light"));
-
-  // CSPX dashboard unchanged (compare with 02-dashboard-1280 / 03-dashboard-390 from task 1).
-  for (const [p, width] of [[page, 1280], [phone, 390]]) {
-    await assertSignedInDashboard(p);
-    await shot(p, `16-cspx-dashboard-${width}.png`);
-  }
 }
 
 // --- transactions: two cards, six months over MCP, then every Transactions page control ---
@@ -441,22 +507,21 @@ function seededOutgoing(current) {
   return rows;
 }
 
-async function transactions(browser) {
+async function transactions({ page, phone }) {
   const { anyApi } = require("convex/server");
-  const desktop = await signedInPage(browser, { viewport: DESKTOP });
-  const page = desktop.page;
-  const convex = convexAs(desktop.accessToken);
-  const key = await createWriteKey(desktop.accessToken);
-  const { page: phone } = await signedInPage(browser, { viewport: MOBILE, isMobile: true, hasTouch: true });
+  const token = await accessToken(page);
+  const convex = convexAs(token);
+  const key = await createWriteKey(token);
   const pages = [[page, 1280], [phone, 390]];
   const visible = (locator) => locator.filter({ visible: true });
   const open = (p, url = "/dashboard/transactions") => p.goto(`${origin}${url}`, { waitUntil: "networkidle" });
-  const shotBoth = async (name, prepare) => {
-    for (const [p, width] of pages) {
-      await prepare(p, width);
-      await shot(p, `${name}-${width}.png`);
-    }
-  };
+  const shotBoth = (name, prepare) =>
+    Promise.all(
+      pages.map(async ([p, width]) => {
+        await prepare(p, width);
+        await shot(p, `${name}-${width}.png`);
+      }),
+    );
   const pagerTotal = async (p) => Number((await visible(p.getByText(/^Showing \d+–\d+ of \d+/)).first().textContent()).match(/of (\d+)/)[1]);
   const showing = (p, n) =>
     n === 0
@@ -605,6 +670,9 @@ async function transactions(browser) {
     await p.getByRole("menuitemcheckbox", { name: new RegExp(`Apply to every ${merchant.replace(".", "\\.")} row`) }).click();
     await p.locator('[data-slot="dropdown-menu-checkbox-item"][data-checked]').waitFor();
     // Focusing the menu scrolls the page a little; full-page shots of a scrolled page offset the fixed sidebar.
+    // Without the pointer over it, no item is highlighted.
+    await p.mouse.move(0, 0);
+    await p.locator('[data-slot^="dropdown-menu"][data-highlighted]').waitFor({ state: "detached" });
     await p.evaluate(() => window.scrollTo(0, 0));
     await shot(p, `t13-apply-to-merchant-ticked-${width}.png`);
     await p.getByRole("menuitem", { name: to, exact: true }).click();
@@ -752,6 +820,188 @@ async function transactions(browser) {
   await shot(phone, "t30-mobile-menu-390.png", false);
 }
 
+// --- portfolio: every control of the CSPX dashboard, from no trades ---
+
+const TRADES_CSV_HEADER =
+  "Date,Type,Price (USD),Units,Transaction Cost (USD),Invested Capital (USD),Total Capital Output (USD)";
+
+async function portfolio({ page, phone }) {
+  const pages = [[page, 1280], [phone, 390]];
+
+  const rows = (p) => p.locator("main tbody tr");
+  const shotBoth = (name, prepare, fullPage = true) =>
+    Promise.all(
+      pages.map(async ([p, width]) => {
+        await prepare(p, width);
+        await shot(p, `${name}-${width}.png`, fullPage);
+      }),
+    );
+  const sheet = (p) => p.locator('[data-slot="sheet-content"]');
+  const fillTrade = async (p, { type, date, price, units, cost }) => {
+    await p.getByRole("button", { name: "Add Transaction" }).click();
+    await sheet(p).waitFor();
+    if (type === "SELL") await sheet(p).getByRole("button", { name: "SELL" }).click();
+    await sheet(p).getByLabel("Date").fill(date);
+    await sheet(p).getByLabel("Price (USD)").fill(price);
+    await sheet(p).getByLabel("Units").fill(units);
+    await sheet(p).getByLabel("Transaction Cost (USD)").fill(cost);
+  };
+  const save = async (p) => {
+    await sheet(p).getByRole("button", { name: "Save Transaction" }).click();
+    await sheet(p).waitFor({ state: "hidden" });
+  };
+
+  // 1. No trades.
+  await shotBoth("p01-empty", async (p) => {
+    await openAtFixedPrice(p);
+    await p.getByText("No transactions yet. Add your first trade.").waitFor();
+  });
+  check("export disabled with no trades", await page.getByRole("button", { name: "Export CSV" }).isDisabled());
+
+  // 2. Add form: defaults, then a buy from each width.
+  await page.getByRole("button", { name: "Add Transaction" }).click();
+  check("date defaults to today (UTC)", (await sheet(page).getByLabel("Date").inputValue()) === new Date().toISOString().slice(0, 10));
+  check("save disabled until filled", await sheet(page).getByRole("button", { name: "Save Transaction" }).isDisabled());
+  await page.keyboard.press("Escape");
+  await sheet(page).waitFor({ state: "hidden" });
+  const buys = [
+    { type: "BUY", date: "2026-01-15", price: "600.25", units: "10.12345", cost: "1.70" },
+    { type: "BUY", date: "2026-03-02", price: "640", units: "5", cost: "" },
+  ];
+  for (const [i, [p, width]] of pages.entries()) {
+    await fillTrade(p, buys[i]);
+    await shot(p, `p02-buy-filled-${width}.png`, false);
+    await save(p);
+    await rows(p).nth(i).waitFor();
+  }
+  check("two buys listed, newest first", (await rows(page).first().textContent()).startsWith("2026-03-02"));
+  await fillTrade(page, { ...buys[0], units: "1" });
+  await page.keyboard.press("Escape");
+  await sheet(page).waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Add Transaction" }).click();
+  check("closing the form clears it", (await sheet(page).getByLabel("Units").inputValue()) === "");
+  await page.keyboard.press("Escape");
+  await sheet(page).waitFor({ state: "hidden" });
+
+  // 3. Selling more than held is refused in the form; a smaller sell is saved.
+  await shotBoth("p03-oversell", async (p) => {
+    await fillTrade(p, { type: "SELL", date: "2026-04-01", price: "650", units: "99", cost: "1" });
+    await p.getByText("You hold 15.1235 units — cannot sell 99.0000.").waitFor();
+    check("oversell cannot be saved", await sheet(p).getByRole("button", { name: "Save Transaction" }).isDisabled());
+  }, false);
+  await phone.keyboard.press("Escape");
+  await sheet(page).getByLabel("Units").fill("2.5");
+  await save(page);
+  await rows(page).nth(2).waitFor();
+  await shotBoth("p04-buys-and-sell", async (p) => {
+    await openAtFixedPrice(p);
+    await rows(p).nth(2).waitFor();
+  });
+
+  // 4. CSV import: bad header, bad rows, then a good file.
+  const importFile = async (p, name, text) => {
+    await p.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  };
+  await page.getByRole("button", { name: "Import CSV" }).click();
+  const [template] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download template CSV" }).click()]);
+  check("template file name", template.suggestedFilename() === "cspx-import-template.csv");
+  await template.saveAs(path.join(evidence, "p05-template.csv"));
+  await shot(page, "p05-import-1280.png", false);
+  await importFile(page, "header.csv", "Date,Type\n");
+  await page.getByText("1 error found:").waitFor();
+  await shot(page, "p06-import-bad-header-1280.png", false);
+  const line = (...cells) => cells.join(",");
+  await importFile(page, "rows.csv", [
+    TRADES_CSV_HEADER,
+    line("2026-05-01", "BUY", "660", "1", "1", "660", "661"),
+    line("01/05/2026", "BUY", "660", "1", "1", "660", "661"),
+    line("2026-05-01", "HOLD", "660", "1", "1", "660", "661"),
+    line("2026-05-01", "BUY", "-1", "1", "1", "660", "661"),
+    line("2026-05-01", "BUY", "660", "0", "1", "660", "661"),
+    line("2026-05-01", "BUY", "660", "1", "-1", "660", "661"),
+    line("2026-05-01", "BUY"),
+  ].join("\n"));
+  await page.getByText("6 errors found:").waitFor();
+  await shot(page, "p07-import-bad-rows-1280.png", false);
+  await importFile(page, "good.csv", [
+    TRADES_CSV_HEADER,
+    line("2026-05-01", "BUY", "660.5", "1.5", "1.25", "0", "0"),
+    line("2026-06-01", "SELL", "670", "1", "1", "0", "0"),
+  ].join("\n") + "\n");
+  await page.getByText("2 valid rows ready to import.").waitFor();
+  await shot(page, "p08-import-ready-1280.png", false);
+  await page.getByRole("button", { name: "Import 2 Transactions" }).click();
+  await page.getByText("2 transactions imported successfully.").waitFor();
+  await shot(page, "p09-import-done-1280.png", false);
+  await page.keyboard.press("Escape");
+  // Clicking while its backdrop fades makes Playwright retry and scroll, which moves later shots.
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await rows(page).nth(4).waitFor();
+
+  // 5. Export: file name and exact bytes.
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export CSV" }).click()]);
+  check("export file name", download.suggestedFilename() === `cspx-transactions-${new Date().toISOString().slice(0, 10)}.csv`);
+  await download.saveAs(path.join(evidence, "p10-export.csv"));
+
+  // 6. Delete: cancel keeps the row, confirm removes it.
+  await shotBoth("p11-delete-dialog", async (p) => {
+    await rows(p).nth(4).waitFor();
+    await rows(p).first().getByRole("button", { name: "Delete transaction" }).click();
+    await p.getByRole("alertdialog").waitFor();
+  }, false);
+  await phone.getByRole("button", { name: "Cancel" }).click();
+  await phone.getByRole("alertdialog").waitFor({ state: "hidden" });
+  check("cancel keeps the trade", (await rows(phone).count()) === 5);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.querySelectorAll("main tbody tr").length === 4);
+  check("confirm deletes the trade", true);
+
+  // 7. Price override: Clear goes back to the live price, bad input is ignored.
+  const input = page.getByPlaceholder("Override price...");
+  await input.fill("abc");
+  await page.keyboard.press("Enter");
+  check("bad override ignored", (await page.getByText("override", { exact: true }).count()) === 1);
+  await input.fill("720");
+  await input.blur();
+  await page.getByText("$720.00").first().waitFor();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByText("override", { exact: true }).waitFor({ state: "detached" });
+  check("Clear removes the override", (await input.inputValue()) === "");
+  await input.fill("710");
+  await page.keyboard.press("Enter");
+  await page.getByText("$710.00").first().waitFor();
+  // Known bug, kept as is: Escape empties the box, but the blur that follows applies the old value again.
+  await page.keyboard.press("Escape");
+  check("Escape empties the override box", (await input.inputValue()) === "");
+  await page.getByRole("button", { name: "Refresh price" }).click();
+
+  // 8. Privacy mode, a loss, then dark mode.
+  await shotBoth("p12-privacy", async (p) => {
+    await openAtFixedPrice(p);
+    await p.getByRole("button", { name: "Hide values" }).click();
+    await rows(p).first().getByText("$****").first().waitFor();
+  });
+  for (const [p] of pages) {
+    await p.getByRole("button", { name: "Show values" }).click();
+    await p.getByRole("button", { name: "Hide values" }).waitFor();
+    await p.mouse.move(0, 0);
+  }
+  await shotBoth("p13-loss", async (p) => {
+    await p.getByPlaceholder("Override price...").fill("500");
+    await p.keyboard.press("Enter");
+    await p.getByText("$500.00").first().waitFor();
+    await p.getByPlaceholder("Override price...").blur();
+  });
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "dark"));
+  await shotBoth("p14-dark", async (p) => {
+    await openAtFixedPrice(p);
+    await p.locator("html.dark").waitFor();
+    await rows(p).nth(3).waitFor();
+  });
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "light"));
+}
+
 async function refused(browser) {
   const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
   await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
@@ -774,17 +1024,60 @@ async function refused(browser) {
   );
 }
 
+/** Empties tables on the local deployment. drive.sh has checked that it is the anonymous one. */
+async function empty(tables) {
+  const file = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "verify-")), "empty.json");
+  fs.writeFileSync(file, "[]");
+  await Promise.all(
+    tables.map((table) => exec("npx", ["convex", "import", "--table", table, "--format", "jsonArray", "--replace", "--yes", file])),
+  );
+  console.log(`emptied ${tables.join(", ")} on the local deployment`);
+}
+
+const TRADE_TABLES = ["transactions"];
+const STATEMENT_TABLES = ["spendRows", "statements", "merchantRules", "cards"];
+const DRIVES = {
+  keys: async (pair) => (await empty(["apiKeys"]), keys(pair)),
+  spending: async (pair) => (await empty(STATEMENT_TABLES), spending(pair)),
+  transactions: async (pair) => (await empty(STATEMENT_TABLES), transactions(pair)),
+  portfolio: async (pair) => (await empty(TRADE_TABLES), portfolio(pair)),
+};
+
+/** Every drive. Trades and statements use separate tables, so they run side by side. */
+async function all(browser) {
+  const [trades, statements] = await Promise.all([signedInPair(browser, "trades"), signedInPair(browser, "statements")]);
+  // First, while no other drive is adding keys to the list it shoots.
+  await DRIVES.keys(trades);
+  await Promise.all([
+    DRIVES.portfolio(trades)
+      .then(() => mcp("mcp-snapshot.cjs", trades.page)),
+    DRIVES.spending(statements)
+      .then(() => DRIVES.transactions(statements))
+      .then(() => mcp("mcp-statements.cjs", statements.page)),
+  ]);
+}
+
+/** Runs one of the MCP drives as the page's user. */
+async function mcp(script, page) {
+  const run = exec(process.execPath, [path.join(__dirname, script), evidence], {
+    env: { ...process.env, TEST_ACCESS_TOKEN: await accessToken(page) },
+  });
+  const { stdout } = await run.catch((error) => error);
+  console.log(stdout.trimEnd());
+  await run;
+}
+
 (async () => {
   fs.mkdirSync(evidence, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     if (mode === "signed-in") await signedIn(browser);
     else if (mode === "refused") await refused(browser);
-    else if (mode === "keys") await keys(browser);
-    else if (mode === "spending") await spending(browser);
-    else if (mode === "transactions") await transactions(browser);
-    else throw new Error("usage: drive-ui.cjs signed-in|refused|keys|spending|transactions [outDir]");
+    else if (mode === "all") await all(browser);
+    else if (mode in DRIVES) await DRIVES[mode](await signedInPair(browser, "trades"));
+    else throw new Error(`usage: drive-ui.cjs signed-in|refused|all|${Object.keys(DRIVES).join("|")} [outDir]`);
   } finally {
+    await saveSessions();
     await browser.close();
   }
 })().catch((error) => {

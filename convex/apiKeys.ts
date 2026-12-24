@@ -1,18 +1,9 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import {
-  action,
-  internalMutation,
-  mutation,
-  query,
-} from "./_generated/server";
+import { action, internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import {
-  API_KEY_DISPLAY_LENGTH,
-  API_KEY_PREFIX,
-  apiKeyScope,
-  hashApiKey,
-} from "./lib/apiKeys";
+import { API_KEY_DISPLAY_LENGTH, API_KEY_PREFIX, apiKeyScope, hashApiKey } from "./lib/apiKeys";
+import { requireUser, requireUserInAction } from "./lib/session";
 
 /** Only refresh `lastUsedAt` once per minute to avoid a write on every MCP request. */
 const LAST_USED_WRITE_INTERVAL_MS = 60_000;
@@ -29,11 +20,7 @@ const vScope = v.union(v.literal("read"), v.literal("write"));
 export const createApiKey = action({
   args: { name: v.string(), scope: v.optional(vScope) },
   handler: async (ctx, args): Promise<{ key: string; prefix: string }> => {
-    // auth 2.0.0 types runQuery from convex 1.48; 1.50's action runQuery differs. Documented as supported in actions. Remove when @convex-dev/auth fixes the type.
-    const userId = await getAuthUserId(
-      ctx as unknown as Parameters<typeof getAuthUserId>[0],
-    );
-    if (!userId) throw new Error("Unauthenticated");
+    await requireUserInAction(ctx);
 
     const name = args.name.trim();
     if (name.length === 0 || name.length > 64) {
@@ -62,8 +49,7 @@ export const createApiKey = action({
 export const storeApiKey = internalMutation({
   args: { name: v.string(), prefix: v.string(), hashedKey: v.string(), scope: vScope },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Unauthenticated");
+    const userId = await requireUser(ctx);
     await ctx.db.insert("apiKeys", {
       userId,
       name: args.name,
@@ -103,8 +89,7 @@ export const listApiKeys = query({
 export const revokeApiKey = mutation({
   args: { id: v.id("apiKeys") },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) throw new Error("Unauthenticated");
+    const userId = await requireUser(ctx);
     const key = await ctx.db.get(args.id);
     if (!key || key.userId !== userId) throw new Error("API key not found");
     if (key.revokedAt === undefined) {

@@ -1,13 +1,9 @@
-import {
-  convexAuthNextjsProxy,
-  nextjsProxyRedirect,
-} from "@/lib/convexAuth";
+import { convexAuthNextjsProxy, nextjsProxyRedirect } from "@/features/auth/server/convexAuth";
 
 export default convexAuthNextjsProxy(async (request, { isAuthenticated }) => {
   const { pathname } = request.nextUrl;
   const isSignInPage = pathname === "/sign-in";
-  const isDashboard =
-    pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
   if (!isSignInPage && !isDashboard) {
     return;
   }

@@ -2,7 +2,7 @@ import { zodToConvex } from "convex-helpers/server/zod4";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { z } from "zod";
-import { FLAGS, statementRowSchema, statementSchema } from "../lib/statements/schema";
+import { FLAGS, statementRowSchema, statementSchema } from "../features/statements/lib/schema";
 
 // Statement field validators come from the shared zod schema.
 const row = statementRowSchema.shape;

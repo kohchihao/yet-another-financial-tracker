@@ -18,10 +18,7 @@ async function signedIn(t: TestConvex, userId: Id<"users">) {
         name: string,
         handler: (ctx: {
           db: {
-            insert: (
-              table: "sessions",
-              doc: { userId: string; component: string },
-            ) => Promise<string>;
+            insert: (table: "sessions", doc: { userId: string; component: string }) => Promise<string>;
           };
         }) => Promise<string>,
       ) => Promise<string>;
@@ -44,10 +41,7 @@ function setup() {
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 async function sha256Hex(value: string) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
@@ -91,9 +85,7 @@ test("createApiKey returns a key for a v2 session and rejects a signed-out calle
       },
     },
   });
-  await expect(
-    t.action(api.apiKeys.createApiKey, { name: "cli" }),
-  ).rejects.toThrow("Unauthenticated");
+  await expect(t.action(api.apiKeys.createApiKey, { name: "cli" })).rejects.toThrow("Unauthenticated");
 
   const authed = await signedIn(t, userId);
   const created = await authed.action(api.apiKeys.createApiKey, { name: "cli" });
@@ -129,9 +121,7 @@ test("fetchCspxPrice auth gate allows a v2 session and rejects a signed-out call
       },
     },
   });
-  await expect(t.action(api.prices.fetchCspxPrice, {})).rejects.toThrow(
-    "Unauthenticated",
-  );
+  await expect(t.action(api.prices.fetchCspxPrice, {})).rejects.toThrow("Unauthenticated");
 
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -172,9 +162,7 @@ test("fetchCspxPrice auth gate allows a v2 session and rejects a signed-out call
       );
     }
     const response = new Response("", { status: 200 });
-    response.headers.getSetCookie = () => [
-      "A=b; Domain=.yahoo.com; Path=/",
-    ];
+    response.headers.getSetCookie = () => ["A=b; Domain=.yahoo.com; Path=/"];
     return response;
   };
   try {

@@ -29,13 +29,34 @@ This is the only script that sets `TEST_SIGNIN_ENABLED`. Don't pipe its output i
 .agents/skills/verify-statements/scripts/drive.sh
 ```
 
-Installs `playwright` and `@modelcontextprotocol/client@2.4.0` under `/tmp/verify-statements-node` (not the repo), runs verify-cspx's doctor, then:
+Installs `playwright`, `pngjs` and `@modelcontextprotocol/client@2.4.0` under `/tmp/verify-statements-node` (not the repo), runs verify-cspx's doctor, then:
 
 1. `drive-ui.cjs signed-in`: Google Chrome (`channel: "chrome"`) signs in by POSTing the sign-in mutation to the app's own `/auth/signin` proxy, so the session lands in the httpOnly cookie as it does for GitHub. It fails unless `/dashboard` stays on `/dashboard` with the `CSPX Tracker` header and the `Transactions` heading, at both widths.
 2. `mcp-client.cjs`: signs in directly against Convex, creates an API key for the fake user, connects the official MCP SDK client to `/api/mcp`, expects exactly the eleven tools (four CSPX, seven statement), and calls `list_transactions`.
 3. Removes `TEST_SIGNIN_ENABLED`, then `drive-ui.cjs refused`: the same sign-in must return the `ConvexError` "Unauthorized: this application is private." and `/dashboard` must land on `/sign-in`.
 
 Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
+
+### Everything, and proving a refactor changed nothing
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh all /tmp/verify-statements/before
+# make the change
+.agents/skills/verify-statements/scripts/drive.sh all /tmp/verify-statements/after
+.agents/skills/verify-statements/scripts/drive.sh compare /tmp/verify-statements/before /tmp/verify-statements/after
+```
+
+`all` runs every single step below in about a minute (trades and statements use separate tables, so they run side by side). `compare` checks the two folders file by file: screenshots pixel by pixel, the page HTML saved next to each shot, CSV downloads and MCP results. Ids, times and key prefixes are blanked. Two runs of the same code match, so a `DIFF` is a real change. A `NOTE` is a few pixels of text smoothing, which varies between runs. Take both runs on the same day: the seeded months follow today's date.
+
+Drives reuse their browser sessions from `/tmp/verify-statements/sessions`, because password sign-in is limited to 5 attempts, then 1 a minute.
+
+### CSPX dashboard
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh portfolio /tmp/verify-statements/<name>
+```
+
+Empties the trades, then `drive-ui.cjs portfolio` uses every control at 1280 and 390 (`pNN-*.png`): add a buy and a sell, the oversell message, CSV import (template, bad header, bad rows, good file), CSV export, delete, price override, privacy, a loss, and dark mode. The position is valued at a fixed $700, so nothing depends on the live price.
 
 ### MCP before/after snapshots
 
@@ -63,8 +84,6 @@ Runs only `mcp-snapshot.cjs` (flag must be on). Without a scope it seeds two fix
 ```
 
 Empties `cards`, `statements`, `spendRows` and `merchantRules` on the local anonymous deployment (`npx convex import --replace` of an empty file), then runs `drive-ui.cjs spending`: empty Spending and Cards pages; two cards added, refused (bad last 4, duplicate), renamed and reordered through the UI; six months of statements for both cards imported over MCP (with a price rise, an FX fee and a duplicate); then the populated page, flags, chart ranges (12m, 6m and YTD at both widths; each fails unless every stacked area has one point exactly on each month label, raised only in the seeded months), month picker, sidebar, mobile sheet, dark mode and the CSPX dashboard, at 1280 and 390 (`NN-*.png`).
-
-Password sign-in is rate limited per user (5 attempts, then 1 a minute). This step signs in twice; after a few runs in a row, wait a few minutes.
 
 ### Transactions page
 

@@ -33,7 +33,15 @@ async function setup() {
     await key(owner, READ_KEY, { scope: "read" });
     await key(other, OTHER_KEY, { scope: "write" });
     await key(owner, REVOKED_KEY, { revokedAt: 1 });
-    const trade = { type: "BUY" as const, priceUSD: 600, units: 1, transactionCostUSD: 1, investedCapitalUSD: 600, totalCapitalOutputUSD: 601, createdAt: 0 };
+    const trade = {
+      type: "BUY" as const,
+      priceUSD: 600,
+      units: 1,
+      transactionCostUSD: 1,
+      investedCapitalUSD: 600,
+      totalCapitalOutputUSD: 601,
+      createdAt: 0,
+    };
     await ctx.db.insert("transactions", { ...trade, userId: owner, date: "2026-01-15" });
     await ctx.db.insert("transactions", { ...trade, userId: other, date: "2026-02-20", priceUSD: 999 });
     return { owner, other, ownerKey };
@@ -99,7 +107,9 @@ test("a key only sees its own user's transactions", async () => {
   const own = await callTool(t, OWNER_KEY, "list_transactions");
   expect(own.body.result.structuredContent.transactions.map((tx: { date: string }) => tx.date)).toEqual(["2026-01-15"]);
   const other = await callTool(t, OTHER_KEY, "list_transactions");
-  expect(other.body.result.structuredContent.transactions.map((tx: { priceUSD: number }) => tx.priceUSD)).toEqual([999]);
+  expect(other.body.result.structuredContent.transactions.map((tx: { priceUSD: number }) => tx.priceUSD)).toEqual([
+    999,
+  ]);
 });
 
 test("read keys can't add purchases; write keys and unscoped old keys can", async () => {
@@ -108,7 +118,9 @@ test("read keys can't add purchases; write keys and unscoped old keys can", asyn
   const refused = await callTool(t, READ_KEY, "add_purchase", purchase);
   expect(refused.body.result).toMatchObject({
     isError: true,
-    content: [{ type: "text", text: "This API key is read-only. Create a write key under AI access to record purchases." }],
+    content: [
+      { type: "text", text: "This API key is read-only. Create a write key under AI access to record purchases." },
+    ],
   });
   expect((await callTool(t, READ_KEY, "list_transactions")).body.result.isError).toBeUndefined();
 
@@ -128,21 +140,43 @@ const statement = {
   printedTotal: "108.20",
   source: { kind: "pdf", sha256: "d".repeat(64), filename: "d.pdf" },
   rows: [
-    { txnDate: "2026-12-03", description: "SHOPEE SINGAPORE MP", amount: "148.10", kind: "purchase", category: "Shopping" },
-    { txnDate: "2026-12-08", description: "UNIQLO ION · REFUND", amount: "-39.90", kind: "refund", category: "Shopping" },
+    {
+      txnDate: "2026-12-03",
+      description: "SHOPEE SINGAPORE MP",
+      amount: "148.10",
+      kind: "purchase",
+      category: "Shopping",
+    },
+    {
+      txnDate: "2026-12-08",
+      description: "UNIQLO ION · REFUND",
+      amount: "-39.90",
+      kind: "refund",
+      category: "Shopping",
+    },
   ],
 };
 
 async function withCard(t: ReturnType<typeof convexTest>, owner: Id<"users">) {
   await t.run((ctx) =>
-    ctx.db.insert("cards", { userId: owner, issuer: "UOB", product: "PPV", last4: "4821", label: "UOB PPV", sortOrder: 0 }),
+    ctx.db.insert("cards", {
+      userId: owner,
+      issuer: "UOB",
+      product: "PPV",
+      last4: "4821",
+      label: "UOB PPV",
+      sortOrder: 0,
+    }),
   );
 }
 
 test("statement write tools refuse read keys; read tools work for them", async () => {
   const { t, owner } = await setup();
   await withCard(t, owner);
-  for (const [tool, action] of [["import_statement", "import statements"], ["replace_statement", "replace statements"]]) {
+  for (const [tool, action] of [
+    ["import_statement", "import statements"],
+    ["replace_statement", "replace statements"],
+  ]) {
     expect((await callTool(t, READ_KEY, tool, statement)).body.result).toEqual({
       isError: true,
       content: [{ type: "text", text: `This API key is read-only. Create a write key under AI access to ${action}.` }],
@@ -181,18 +215,31 @@ test("process_statements prompt is listed and gives the steps", async () => {
   expect(prompts.body.result.prompts.map((p: { name: string }) => p.name)).toEqual(["process_statements"]);
   const prompt = await rpc(t, `Bearer ${READ_KEY}`, "prompts/get", { name: "process_statements" });
   const text: string = prompt.body.result.messages[0].content.text;
-  for (const step of ["SHA-256", "list_cards", "list_categories", "dryRun: true", "replace_statement", "printedTotal"]) {
+  for (const step of [
+    "SHA-256",
+    "list_cards",
+    "list_categories",
+    "dryRun: true",
+    "replace_statement",
+    "printedTotal",
+  ]) {
     expect(text).toContain(step);
   }
 });
 
 type JsonSchema = { type?: string; properties?: Record<string, JsonSchema>; required?: string[]; enum?: unknown[] };
-type ListedTool = { name: string; description: string; inputSchema: JsonSchema; annotations?: { readOnlyHint?: boolean } };
+type ListedTool = {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations?: { readOnlyHint?: boolean };
+};
 
 function renderDocs(tools: ListedTool[], prompts: { name: string; description: string; text: string }[]) {
   const input = ({ properties = {}, required = [] }: JsonSchema) => {
     const fields = Object.entries(properties).map(
-      ([name, schema]) => `\`${name}\` (${schema.enum ? "enum" : (schema.type ?? "any")}${required.includes(name) ? "" : ", optional"})`,
+      ([name, schema]) =>
+        `\`${name}\` (${schema.enum ? "enum" : (schema.type ?? "any")}${required.includes(name) ? "" : ", optional"})`,
     );
     return fields.length ? fields.join(", ") : "none";
   };
@@ -216,11 +263,15 @@ function renderDocs(tools: ListedTool[], prompts: { name: string; description: s
 test("docs/mcp-tools.md matches the registered tools", async () => {
   const { t } = await setup();
   const tools = (await rpc(t, `Bearer ${READ_KEY}`, "tools/list")).body.result.tools;
-  const listed: { name: string; description: string }[] = (await rpc(t, `Bearer ${READ_KEY}`, "prompts/list")).body.result.prompts;
+  const listed: { name: string; description: string }[] = (await rpc(t, `Bearer ${READ_KEY}`, "prompts/list")).body
+    .result.prompts;
   const prompts = await Promise.all(
     listed.map(async (prompt) => {
       const got = await rpc(t, `Bearer ${READ_KEY}`, "prompts/get", { name: prompt.name });
-      return { ...prompt, text: got.body.result.messages.map((m: { content: { text: string } }) => m.content.text).join("\n\n") };
+      return {
+        ...prompt,
+        text: got.body.result.messages.map((m: { content: { text: string } }) => m.content.text).join("\n\n"),
+      };
     }),
   );
   const doc = renderDocs(tools, prompts);

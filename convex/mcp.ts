@@ -5,6 +5,7 @@
  * that user's id. Clients can't call these.
  */
 import { ConvexError, v } from "convex/values";
+import { todayInAppTimeZone } from "../lib/dates";
 import { internalMutation, internalQuery } from "./_generated/server";
 import {
   assertValidTradeInput,
@@ -17,13 +18,6 @@ import type { Doc } from "./_generated/dataModel";
 
 /** Window in which an identical purchase is treated as an accidental retry. */
 const DUPLICATE_WINDOW_MS = 60_000;
-
-/** The app's reference time zone (UTC+8, no DST) for "today" checks. */
-const APP_UTC_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-function todayInAppTimeZone(now: number): string {
-  return new Date(now + APP_UTC_OFFSET_MS).toISOString().slice(0, 10);
-}
 
 /** Shape returned to MCP clients — drops internal fields like userId. */
 function toPublicTransaction(t: Doc<"transactions">) {
@@ -67,7 +61,7 @@ export const addPurchase = internalMutation({
     assertValidTradeInput(trade);
 
     const now = Date.now();
-    if (trade.date > todayInAppTimeZone(now)) {
+    if (trade.date > todayInAppTimeZone(new Date(now))) {
       throw new ConvexError(`Date ${trade.date} is in the future.`);
     }
 
@@ -75,9 +69,7 @@ export const addPurchase = internalMutation({
       const { units } = deriveTradeFields(trade);
       const sameDay = await ctx.db
         .query("transactions")
-        .withIndex("by_userId_date", (q) =>
-          q.eq("userId", userId).eq("date", trade.date)
-        )
+        .withIndex("by_userId_date", (q) => q.eq("userId", userId).eq("date", trade.date))
         .take(100);
       const duplicate = sameDay.find(
         (t) =>
@@ -85,12 +77,12 @@ export const addPurchase = internalMutation({
           t.priceUSD === trade.priceUSD &&
           t.units === units &&
           t.transactionCostUSD === trade.transactionCostUSD &&
-          now - t.createdAt < DUPLICATE_WINDOW_MS
+          now - t.createdAt < DUPLICATE_WINDOW_MS,
       );
       if (duplicate) {
         throw new ConvexError(
           "An identical purchase was recorded less than a minute ago. " +
-            "Pass allowDuplicate: true if this really is a second purchase."
+            "Pass allowDuplicate: true if this really is a second purchase.",
         );
       }
     }
@@ -112,10 +104,7 @@ export const listTransactions = internalQuery({
     sinceDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    if (
-      args.sinceDate !== undefined &&
-      !/^\d{4}-\d{2}-\d{2}$/.test(args.sinceDate)
-    ) {
+    if (args.sinceDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(args.sinceDate)) {
       throw new ConvexError(`Invalid sinceDate "${args.sinceDate}". Expected YYYY-MM-DD.`);
     }
     const rows = await listUserTransactions(ctx, args.userId, args.sinceDate);

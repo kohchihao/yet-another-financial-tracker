@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import { statementSchema } from "../lib/statements/schema";
+import { statementSchema } from "../features/statements/lib/schema";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { userCards } from "./lib/cards";

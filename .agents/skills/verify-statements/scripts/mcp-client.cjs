@@ -15,7 +15,7 @@ const { Client, StreamableHTTPClientTransport } = require("@modelcontextprotocol
 const evidence = process.env.VERIFY_STATEMENTS_EVIDENCE || "/tmp/verify-statements";
 const origin = process.env.VERIFY_CSPX_ORIGIN || "http://localhost:3000";
 const convexUrl = "http://127.0.0.1:3210";
-// Every registered tool (lib/mcp/server.ts and lib/mcp/statements.ts), sorted.
+// Every registered tool (features/mcp/lib/server.ts and features/mcp/lib/statements.ts), sorted.
 const EXPECTED_TOOLS = [
   "add_purchase",
   "get_portfolio_summary",

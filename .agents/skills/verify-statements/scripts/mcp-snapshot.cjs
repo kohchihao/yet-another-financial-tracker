@@ -28,16 +28,22 @@ function save(name, value) {
   console.log(`wrote ${path.join(outDir, name)}`);
 }
 
-(async () => {
-  if (!outDir) throw new Error("usage: mcp-snapshot.cjs <outDir> [read|write]");
-  fs.mkdirSync(outDir, { recursive: true });
-  const convex = new ConvexHttpClient("http://127.0.0.1:3210");
+/** The session drive-ui.cjs all passes on, or a new sign-in (rate limited: 5, then 1 a minute). */
+async function accessToken(convex) {
+  if (process.env.TEST_ACCESS_TOKEN) return process.env.TEST_ACCESS_TOKEN;
   const signIn = await convex.mutation(anyApi.auth.signInWithUsernamePassword, {
     username: process.env.TEST_USERNAME,
     password: process.env.TEST_PASSWORD,
   });
   if (signIn.status !== "complete") throw new Error(`sign-in: ${JSON.stringify(signIn)}`);
-  convex.setAuth(signIn.tokens.accessToken);
+  return signIn.tokens.accessToken;
+}
+
+(async () => {
+  if (!outDir) throw new Error("usage: mcp-snapshot.cjs <outDir> [read|write]");
+  fs.mkdirSync(outDir, { recursive: true });
+  const convex = new ConvexHttpClient("http://127.0.0.1:3210");
+  convex.setAuth(await accessToken(convex));
   const { key, prefix } = await convex.action(anyApi.apiKeys.createApiKey, {
     name: `snapshot-${scope ?? "default"}`,
     ...(scope ? { scope } : {}),

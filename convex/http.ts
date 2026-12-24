@@ -1,7 +1,7 @@
 import { McpServer, WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { httpRouter } from "convex/server";
-import { registerTrackerTools } from "../lib/mcp/server";
-import { registerStatementTools } from "../lib/mcp/statements";
+import { registerTrackerTools } from "../features/mcp/lib/server";
+import { registerStatementTools } from "../features/mcp/lib/statements";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
 import { API_KEY_PREFIX, hashApiKey } from "./lib/apiKeys";
@@ -40,8 +40,7 @@ const mcp = httpAction(async (ctx, request) => {
   registerTrackerTools(server, {
     canWrite,
     addPurchase: (args) => ctx.runMutation(internal.mcp.addPurchase, { userId, ...args }),
-    listTransactions: (sinceDate) =>
-      ctx.runQuery(internal.mcp.listTransactions, { userId, sinceDate }),
+    listTransactions: (sinceDate) => ctx.runQuery(internal.mcp.listTransactions, { userId, sinceDate }),
     getPortfolioSummary: () => ctx.runQuery(internal.mcp.getPortfolioSummary, { userId }),
     fetchCspxPrice: () => ctx.runAction(internal.prices.cspxPrice, {}),
   });

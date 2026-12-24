@@ -39,9 +39,7 @@ const github = {
 
 test("flag off: seeding and test sign-in are refused", async () => {
   const t = setup();
-  await expect(
-    t.mutation(internal.users.seedTestUser, { password: PASSWORD }),
-  ).rejects.toThrow(PRIVATE_APP_MESSAGE);
+  await expect(t.mutation(internal.users.seedTestUser, { password: PASSWORD })).rejects.toThrow(PRIVATE_APP_MESSAGE);
 
   process.env.TEST_SIGNIN_ENABLED = "1";
   await t.mutation(internal.users.seedTestUser, { password: PASSWORD });
@@ -91,10 +89,11 @@ test("flag on: any other user is refused", async () => {
       userId: otherId,
       username: "intruder",
     });
-    await ctx.runMutation(
-      components.authPassword.public._internal_dangerous_setPassword,
-      { userId: otherId, password: PASSWORD, minimumLength: 8 },
-    );
+    await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
+      userId: otherId,
+      password: PASSWORD,
+      minimumLength: 8,
+    });
   });
   await expect(
     t.mutation(api.auth.signInWithUsernamePassword, {
@@ -117,9 +116,7 @@ test("GitHub allowlist is the same with the flag on or off", async () => {
     else process.env.TEST_SIGNIN_ENABLED = flag;
     const t = setup();
     const userId = await t.mutation(internal.users.createUser, { method: github });
-    expect(
-      await t.mutation(internal.users.onSignIn, { method: github, userId }),
-    ).toBeNull();
+    expect(await t.mutation(internal.users.onSignIn, { method: github, userId })).toBeNull();
     await expect(
       t.mutation(internal.users.onSignIn, {
         method: {

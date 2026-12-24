@@ -1,4 +1,4 @@
-import { CardsSettings } from '@/components/statements/CardsSettings';
+import { CardsSettings } from "@/features/statements/cards/CardsSettings";
 
 export default function Cards() {
   return <CardsSettings />;

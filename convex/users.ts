@@ -76,10 +76,9 @@ export const seedTestUser = internalMutation({
   returns: v.id("users"),
   handler: async (ctx, { password }) => {
     requireTestSignIn();
-    const existing = await ctx.runQuery(
-      components.authUsername.public.getUserIdByUsername,
-      { username: TEST_USERNAME },
-    );
+    const existing = await ctx.runQuery(components.authUsername.public.getUserIdByUsername, {
+      username: TEST_USERNAME,
+    });
     const userId =
       (existing as Id<"users"> | null) ??
       (await ctx.db.insert("users", {
@@ -92,10 +91,11 @@ export const seedTestUser = internalMutation({
         username: TEST_USERNAME,
       });
     }
-    const result = await ctx.runMutation(
-      components.authPassword.public._internal_dangerous_setPassword,
-      { userId, password, minimumLength: DEFAULT_MIN_PASSWORD_LENGTH },
-    );
+    const result = await ctx.runMutation(components.authPassword.public._internal_dangerous_setPassword, {
+      userId,
+      password,
+      minimumLength: DEFAULT_MIN_PASSWORD_LENGTH,
+    });
     if (!result.success) {
       throw new ConvexError(result.userError.error);
     }

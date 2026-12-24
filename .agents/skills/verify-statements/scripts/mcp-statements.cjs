@@ -66,16 +66,22 @@ async function connect(key) {
   };
 }
 
-(async () => {
-  if (!outDir) throw new Error("usage: mcp-statements.cjs <outDir>");
-  fs.mkdirSync(outDir, { recursive: true });
-  const convex = new ConvexHttpClient("http://127.0.0.1:3210");
+/** The session drive-ui.cjs all passes on, or a new sign-in (rate limited: 5, then 1 a minute). */
+async function accessToken(convex) {
+  if (process.env.TEST_ACCESS_TOKEN) return process.env.TEST_ACCESS_TOKEN;
   const signIn = await convex.mutation(anyApi.auth.signInWithUsernamePassword, {
     username: process.env.TEST_USERNAME,
     password: process.env.TEST_PASSWORD,
   });
   if (signIn.status !== "complete") throw new Error(`sign-in: ${JSON.stringify(signIn)}`);
-  convex.setAuth(signIn.tokens.accessToken);
+  return signIn.tokens.accessToken;
+}
+
+(async () => {
+  if (!outDir) throw new Error("usage: mcp-statements.cjs <outDir>");
+  fs.mkdirSync(outDir, { recursive: true });
+  const convex = new ConvexHttpClient("http://127.0.0.1:3210");
+  convex.setAuth(await accessToken(convex));
   const writeKey = (await convex.action(anyApi.apiKeys.createApiKey, { name: "statements-write", scope: "write" })).key;
   const readKey = (await convex.action(anyApi.apiKeys.createApiKey, { name: "statements-read", scope: "read" })).key;
   const call = await connect(writeKey);
@@ -84,7 +90,7 @@ async function connect(key) {
   let cards = await call("list_cards");
   if (!cards.cards.some((c) => c.last4 === CARD.last4)) {
     const file = path.join(os.tmpdir(), `verify-statements-card-${process.pid}.jsonl`);
-    fs.writeFileSync(file, JSON.stringify({ userId: signIn.tokens.userId, ...CARD, product: "PPV", label: "UOB PPV", sortOrder: 0 }) + "\n");
+    fs.writeFileSync(file, JSON.stringify({ userId: (await convex.query(anyApi.users.viewer))._id, ...CARD, product: "PPV", label: "UOB PPV", sortOrder: 0 }) + "\n");
     execFileSync("npx", ["convex", "import", "--table", "cards", "--format", "jsonLines", "--append", "--yes", file], { stdio: "ignore" });
     fs.rmSync(file);
     console.log("seeded card UOB ··4821 with npx convex import");
@@ -125,7 +131,7 @@ async function connect(key) {
   const unknown = save("import-unknown-card", await call("import_statement", {
     ...payload,
     card: { issuer: "Citi", last4: "9999" },
-    source: { kind: "pdf", sha256: crypto.randomBytes(32).toString("hex") },
+    source: { kind: "pdf", sha256: crypto.randomBytes(32).toString("hex"), filename: "other.pdf" },
   }));
   check("unknown card -> unknown_card with known cards", unknown.error === "unknown_card" && unknown.isError, unknown);
 
@@ -142,14 +148,16 @@ async function connect(key) {
     replaced.status === "replaced" && replaced.statementId === imported.statementId, replaced);
   const rowsAfter = save("list_spend_rows-after", await call("list_spend_rows", { month, card: CARD }));
   const spendingAfter = save("get_spending-after", await call("get_spending", { month }));
-  const oldIds = rowsBefore.rows.map((r) => r.id);
-  check("old rows gone, new rows in", rowsAfter.rows.every((r) => !oldIds.includes(r.id)) && rowsAfter.total === 5,
-    { before: rowsBefore.total, after: rowsAfter.total, sharedIds: rowsAfter.rows.filter((r) => oldIds.includes(r.id)).length });
+  // Another statement can have rows dated in this month, so look at this one's only.
+  const own = (list) => list.rows.filter((r) => r.statementId === imported.statementId).map((r) => r.id);
+  const [oldIds, newIds] = [own(rowsBefore), own(rowsAfter)];
+  check("old rows gone, new rows in", oldIds.length === 4 && newIds.length === 5 && !newIds.some((id) => oldIds.includes(id)),
+    { before: oldIds.length, after: newIds.length });
   check("totals change", spendingAfter.outgoingCents !== spendingBefore.outgoingCents,
     { outgoingBefore: spendingBefore.outgoingCents, outgoingAfter: spendingAfter.outgoingCents, feesBefore: spendingBefore.feesCents, feesAfter: spendingAfter.feesCents, flaggedBefore: spendingBefore.flaggedCount, flaggedAfter: spendingAfter.flaggedCount });
 
   for (const tool of ["import_statement", "replace_statement"]) {
-    const refused = save(`read-key-${tool}`, await callRead(tool, { ...corrected, source: { kind: "pdf", sha256: crypto.randomBytes(32).toString("hex") } }));
+    const refused = save(`read-key-${tool}`, await callRead(tool, { ...corrected, source: { kind: "pdf", sha256: crypto.randomBytes(32).toString("hex"), filename: "other.pdf" } }));
     check(`read key ${tool} -> refused`, refused.isError && /read-only/.test(refused.text), refused.text);
   }
   const readCards = save("read-key-list_cards", await callRead("list_cards"));

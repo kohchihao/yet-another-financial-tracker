@@ -1,16 +1,16 @@
-'use client';
+"use client";
 
-import { LoginForm } from '@/components/login-form';
-import { useConvexAuth } from 'convex/react';
-import { TrendingUp } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { LoginForm } from "@/features/auth/LoginForm";
+import { useConvexAuth } from "convex/react";
+import { TrendingUp } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 export default function SignInPage() {
   const { isAuthenticated } = useConvexAuth();
   const router = useRouter();
   useEffect(() => {
-    if (isAuthenticated) router.replace('/dashboard');
+    if (isAuthenticated) router.replace("/dashboard");
   }, [isAuthenticated, router]);
 
   return (
