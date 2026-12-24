@@ -2,6 +2,8 @@
 
 Personal portfolio tracker for IBKR CSPX investments. Next.js 16 (App Router) + [Convex](https://convex.dev) backend, gated by GitHub OAuth.
 
+The code is organised by feature. [AGENTS.md](AGENTS.md) explains the folders, rules and words, and [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) lists the files behind each feature.
+
 ## Daily development
 
 ```bash
@@ -23,7 +25,10 @@ Run either one alone with `npm run dev:backend` or `npm run dev:frontend`.
 | `npm run dev:backend` | Convex dev only (watch + push to dev deployment) |
 | `npm run dev:frontend` | Next.js dev only |
 | `npm run build` | Production build of the Next.js app |
-| `npm run lint` | ESLint |
+| `npm run check` | Types, ESLint and tests together |
+| `npm run typecheck` / `npm run lint` / `npm test` | One of them alone |
+| `npm run docs:mcp` | Regenerate `docs/mcp-tools.md` from the MCP tools |
+| `npm run check:images` | Fail on staged images over 200 KB outside `public/` |
 | `npm run deploy:convex` | Push `convex/` to the **production** deployment |
 
 ## First-time setup (new machine)

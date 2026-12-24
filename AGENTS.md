@@ -18,33 +18,94 @@ Convex agent skills for common tasks can be installed by running `npx convex ai-
 npm run dev            # Start Convex (watch mode) and Next.js dev servers together
 npm run dev:backend    # Convex dev only
 npm run dev:frontend   # Next.js dev only
+npm run check          # Types, ESLint and tests at the same time. Run before every commit
 npm run build          # Production build
-npm run lint           # Run ESLint
-npm test               # Run Vitest unit and convex-test suites
 npm run docs:mcp       # Regenerate docs/mcp-tools.md from registered MCP tools
 npm run check:images   # Check staged image sizes outside public/ (200 KB limit)
 npm run deploy:convex  # Push convex/ to production
 ```
 
-## Architecture
+`npm run check` runs `npm run typecheck`, `npm run lint` and `npm test`.
+
+## What this is
 
 CSPX Tracker is a personal portfolio and credit card spending tracker. It is a single-user app gated by GitHub OAuth with an email allowlist.
 
 Stack: Next.js 16 (App Router), Convex backend, shadcn/ui, Tailwind CSS 4.
 
-For a feature-by-feature map of routes, components, hooks, Convex functions, MCP tools, and tests, read `docs/FEATURE_MAP.md`.
+## Where code lives
 
-### Data flow
+```
+app/            routes only; each page.tsx renders one feature page
+features/       the web app, one folder per feature
+  portfolio/    CSPX trades, price and returns (/dashboard)
+  statements/   credit card statements: spending/, transactions/, cards/ (one folder per page)
+  mcp/          AI access dialog, and the MCP tools in lib/
+  auth/         sign-in, and the session in server/
+  shell/        sidebar, page title, providers
+  privacy/      the eye button that hides figures
+components/     shared by features: ui/ is shadcn, plus FormField
+convex/         backend: registered functions, with their logic in convex/lib/
+lib/            small pure helpers shared by everything
+docs/           FEATURE_MAP.md lists the files behind each feature
+```
+
+`docs/FEATURE_MAP.md` maps each feature to its routes, code, Convex functions, tables, tests and verification.
+
+### Rules
+
+ESLint enforces the first three.
+
+- `convex/`, `lib/` and `features/*/lib/` may import from `features/` only through `features/*/lib/`. Convex bundles that code, so files there also use relative imports, not `@/`.
+- `lib/` and `features/*/lib/` are plain functions: no React, no `components/`, no `hooks/`.
+- In `portfolio`, `statements` and `mcp`, components (`.tsx`) don't import `convex/react`. Queries, mutations and form state live in a `use*.ts` hook next to them.
+- A page has one `use*ViewModel` hook that returns text ready to show. Its components take only the part they need, for example `SpendingView["kpis"]`, not the whole view model.
+- Components are `PascalCase.tsx`, hooks `useX.ts`, everything else `camelCase.ts`. `components/ui/` and `hooks/use-mobile.ts` keep their shadcn names.
+- Tests sit next to the file they test. Convex function tests are in `convex/`.
+- Next.js 16 uses `proxy.ts` at the project root as the middleware entry point. Do not add `middleware.ts`.
+- Import Convex functions from `convex/_generated/api`. Don't rename a registered function: the web app, the backfill script and the verify skills call them by name, and the web app and Convex can deploy at different times.
+
+### Words
+
+| Word | Meaning |
+| --- | --- |
+| trade | A CSPX buy or sell, in USD. Stored in the `transactions` table; the `/dashboard` page calls it a transaction |
+| statement row | One line of a credit card statement, in SGD cents. Stored in `spendRows`; the `/dashboard/transactions` page calls it a transaction |
+| outgoing | Purchases, fees and interest that aren't excluded. Payments, refunds and cashback never count |
+| excluded | A row the owner left out of every total. It stays in the list |
+| flag | A reason to look at a row (`fx_fee`, `new_merchant`, `price_up`, `possible_duplicate`). Worked out on read, never stored; only dismissals are |
+| merchant key | A description cleaned up so rows from one merchant match |
+| merchant rule | The category an agent should use for a merchant key on later imports |
+
+### Where do I change…
+
+| To change | Go to |
+| --- | --- |
+| Returns, average cost, USD formatting | `features/portfolio/lib/calculations.ts` |
+| Unit rounding, the sell limit | `features/portfolio/lib/trades.ts` |
+| Trade CSV columns or checks | `features/portfolio/lib/tradesCsv.ts` |
+| Statement categories, row kinds, flags, import fields | `features/statements/lib/schema.ts` |
+| When a row gets a flag | `features/statements/lib/flags.ts` |
+| Checks on an imported statement | `features/statements/lib/validate.ts`, `convex/lib/statements/importing.ts` |
+| What counts as spending | `features/statements/lib/spending.ts` |
+| Filters and sorting on the Transactions page | `convex/lib/statements/transactionFilters.ts`, `features/statements/transactions/useTransactionFilters.ts` |
+| An MCP tool or the `process_statements` prompt | `features/mcp/lib/server.ts` (trades), `features/mcp/lib/statements.ts`, then `npm run docs:mcp` |
+| Sidebar links and page titles | `features/shell/navItems.ts` |
+| What hidden figures look like | `features/privacy/lib/mask.ts` |
+| Tables and indexes | `convex/schema.ts` |
+
+## How it works
 
 1. All backend logic lives in `convex/`. Queries, mutations, and actions run serverless on Convex.
-2. `convex/transactions.ts` handles CSPX trade CRUD. `convex/prices.ts` fetches the live `CSPX.L` price via `yahoo-finance2`.
-3. Portfolio metrics derive client-side in `features/portfolio/hooks/useMetrics.ts` using helpers in `features/portfolio/lib/calculations.ts` and `features/portfolio/lib/trades.ts`.
-4. `features/portfolio/hooks/usePrice.ts` manages the live price by calling `fetchCspxPrice`.
-5. Credit card statements are imported over MCP into `convex/statements.ts` and displayed on `/dashboard/spending` and `/dashboard/transactions`.
+2. The dashboard loads trades and their totals from `convex/transactions.ts` and the live `CSPX.L` price from `convex/prices.ts` (Yahoo Finance), then works out returns in the browser. Cost is the average cost of the units held.
+3. Agents import credit card statements over MCP into `convex/statements.ts`. The web app has no import screen; it shows them on `/dashboard/spending` and `/dashboard/transactions`.
+4. Cards are added only on `/dashboard/settings/cards`. Statements point at cards, so there is no delete.
 
 ### Auth
 
 GitHub OAuth runs through `@convex-dev/auth` v2. `convex/auth.ts` wires `setupGithub`, and `convex/convex.config.ts` mounts the auth and GitHub components. Access is restricted to one account. `onSignIn` in `convex/users.ts` accepts only a verified GitHub email equal to `ALLOWED_GITHUB_LOGIN`. Sessions last 5 days. `proxy.ts` redirects unauthenticated visitors from `/dashboard` to `/sign-in`.
+
+Convex functions get the signed-in user from `requireUser` (or `requireUserInAction`) in `convex/lib/session.ts`.
 
 A test-only username and password sign-in (`signInWithUsernamePassword`, no sign-up) exists for local verification. Convex refuses it unless the deployment env var `TEST_SIGNIN_ENABLED` is `"1"`, which only `.agents/skills/verify-statements/scripts/launch.sh` sets on a local anonymous deployment. It admits only the seeded `verify-statements` user. Never set `TEST_SIGNIN_ENABLED` on a cloud deployment.
 
@@ -65,27 +126,7 @@ Connect a client, for example Claude Code:
 claude mcp add --transport http cspx-tracker https://<host>/api/mcp --header "Authorization: Bearer yaft_…"
 ```
 
-### Schema
-
-All tables are defined in `convex/schema.ts`:
-
-- `users` stores optional `name`, `email`, and `image`, written by `onSignIn`. v2 `createUser` inserts an empty row.
-- `transactions` stores CSPX trades (`userId`, `type`, `date`, `priceUSD`, `units`, `transactionCostUSD`, `investedCapitalUSD`, `totalCapitalOutputUSD`, `createdAt`). Indexed by `by_userId` and `by_userId_date`.
-- `apiKeys` stores hashed MCP keys (`userId`, `name`, `hashedKey`, `prefix`, `scope?`, `createdAt`, `lastUsedAt?`, `revokedAt?`). Indexed by `by_hashedKey` and `by_userId`.
-- `cards` stores owner credit cards (`userId`, `issuer`, `product`, `last4`, `label`, `sortOrder`). Indexed by `by_userId_and_issuer_and_last4`. Added only on `/dashboard/settings/cards` (`convex/cards.ts`, session auth, no delete).
-- `statements` stores one imported statement per card per month (`userId`, `cardId`, `statementMonth`, `periodStart`, `periodEnd`, `printedTotalCents`, `source`, `rowCount`, `importedAt`, `replacedAt?`, `importedByKeyId?`). Indexed by `by_userId_and_cardId_and_statementMonth` and `by_userId_and_source_sha256`.
-- `spendRows` stores statement transaction rows (`userId`, `statementId`, `cardId`, `txnDate`, `postDate?`, `description`, `merchantKey`, `amountCents`, `kind`, `foreign`, `category`, `excluded`, `dismissedFlags`). Flags are derived on read. Indexed by `by_statementId`, `by_userId_and_txnDate`, and `by_userId_and_merchantKey`.
-- `merchantRules` stores per-merchant category overrides (`userId`, `merchantKey`, `category`). Indexed by `by_userId_and_merchantKey`.
-
-### Key conventions
-
-- Import Convex functions from `convex/_generated/api`.
-- Components are split into `components/dashboard/`, `components/transactions/`, `components/csv/`, `components/statements/`, `components/mcp/`, `components/auth/`, and `components/ui/`.
-- Statement pages keep logic in `hooks/use*ViewModel.ts` (Convex queries, formatting, chart data, CSV) and components only render. Navigation lives in `features/shell/navItems.ts`. The web app has no statement import UI because agents import statements over MCP.
-- Path alias `@/*` maps to the project root.
-- Next.js 16 uses `proxy.ts` at the project root as the middleware entry point. Do not add `middleware.ts`.
-
-### Local verification skills
+## Verify a change in the real app
 
 - `.agents/skills/verify-cspx/` proves signed-out redirects, GitHub OAuth handoff, `POST /auth/refresh`, and `/api/mcp` key checks against a local anonymous Convex backend.
-- `.agents/skills/verify-statements/` proves signed-in pages, the sidebar, mobile sheet, spending and transactions pages, cards settings, and MCP SDK flows using the local test sign-in flag.
+- `.agents/skills/verify-statements/` proves signed-in pages, the sidebar, mobile sheet, the CSPX dashboard, spending and transactions pages, cards settings, and MCP SDK flows using the local test sign-in flag. For a refactor, `drive.sh all` before and after, then `drive.sh compare`, shows whether any page, CSV or MCP result changed.
