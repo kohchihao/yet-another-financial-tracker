@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { zodToConvex } from "convex-helpers/server/zod4";
 import { ConvexError, v, type Infer } from "convex/values";
 import { z } from "zod";
-import { todayInAppTimeZone } from "../lib/mcp/dates";
+import { todayInAppTimeZone } from "../lib/dates";
 import { deriveFlags, type FlagRow } from "../features/statements/lib/flags";
 import {
   CATEGORIES,
@@ -28,7 +28,7 @@ import {
 import { userCards } from "./lib/cards";
 import { requireUser } from "./lib/session";
 
-// Statement import, replace and reads for the MCP tools (lib/mcp/server.ts),
+// Statement import, replace and reads for the MCP tools (features/mcp/lib/server.ts),
 // plus the signed-in Spending and Transactions page queries and web edits.
 // Every write check runs before the first write, so a failure returns
 // { ok: false, error } and writes nothing. Rows keep the category the agent

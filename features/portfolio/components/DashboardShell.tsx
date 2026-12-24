@@ -2,7 +2,7 @@
 
 import { ExportButton } from './ExportButton';
 import { ImportDialog } from './ImportDialog';
-import { ApiKeysDialog } from '@/components/mcp/ApiKeysDialog';
+import { ApiKeysDialog } from '@/features/mcp/ApiKeysDialog';
 import { AddTransactionSheet } from './AddTransactionSheet';
 import { TransactionTable } from './TransactionTable';
 import { Separator } from '@/components/ui/separator';

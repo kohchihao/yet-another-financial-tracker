@@ -52,8 +52,8 @@ A test-only username and password sign-in (`signInWithUsernamePassword`, no sign
 
 The MCP server uses Streamable HTTP (stateless) as a Convex HTTP action at `/mcp` in `convex/http.ts`. `app/api/mcp/route.ts` forwards requests to it so clients connect to `/api/mcp`.
 
-- CSPX tools live in `lib/mcp/server.ts`, backed by internal functions in `convex/mcp.ts`.
-- Statement tools and the `process_statements` prompt live in `lib/mcp/statements.ts`, backed by internal functions in `convex/statements.ts`.
+- CSPX tools live in `features/mcp/lib/server.ts`, backed by internal functions in `convex/mcp.ts`.
+- Statement tools and the `process_statements` prompt live in `features/mcp/lib/statements.ts`, backed by internal functions in `convex/statements.ts`.
 - `docs/mcp-tools.md` is generated from the registered tools and prompt by `npm run docs:mcp`. A test in `convex/mcp.test.ts` fails when it is out of date.
 - The server never applies merchant rules on import or replace. Agents read them from `list_categories`.
 

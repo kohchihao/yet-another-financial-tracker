@@ -1,10 +1,10 @@
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { internal } from "../../convex/_generated/api";
-import { statementRowSchema, statementSchema } from "../../features/statements/lib/schema";
-import { addMonths } from "../../features/statements/lib/spending";
-import { todayInAppTimeZone } from "./dates";
+import type { internal } from "../../../convex/_generated/api";
+import { statementRowSchema, statementSchema } from "../../statements/lib/schema";
+import { addMonths } from "../../statements/lib/spending";
+import { todayInAppTimeZone } from "../../../lib/dates";
 import { errorResult, jsonResult, readOnlyResult } from "./server";
 
 type S = typeof internal.statements;

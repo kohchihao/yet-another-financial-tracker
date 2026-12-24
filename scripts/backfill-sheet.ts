@@ -4,7 +4,7 @@
  *   npx vite-node scripts/backfill-sheet.ts -- <path/to/export.csv> [--user <userId>] [--seed-test-cards] [--dry-run] [--report <file.json>]
  *
  * Keep the CSV outside the repo; the script only reads it. Rows are mapped by
- * lib/statements/sheet.ts, grouped by Statement Month + card into statements,
+ * features/statements/lib/sheet.ts, grouped by Statement Month + card into statements,
  * and each statement goes through statements.importStatement (via
  * `npx convex run`), so it gets the same checks as an MCP import: zod schema,
  * whole cents, sign per kind, period, total, card lookup by issuer + last4

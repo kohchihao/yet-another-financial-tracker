@@ -2,9 +2,9 @@ import { ConvexError } from "convex/values";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { internal } from "../../convex/_generated/api";
-import { deriveMetrics, type PortfolioSummary } from "../../features/portfolio/lib/calculations";
-import { monthsAgo, todayInAppTimeZone } from "./dates";
+import type { internal } from "../../../convex/_generated/api";
+import { deriveMetrics, type PortfolioSummary } from "../../portfolio/lib/calculations";
+import { monthsAgo, todayInAppTimeZone } from "../../../lib/dates";
 
 type Transaction = FunctionReturnType<typeof internal.mcp.listTransactions>[number];
 
