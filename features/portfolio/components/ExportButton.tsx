@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { api } from '@/convex/_generated/api';
-import { exportToCsv } from '@/lib/csv';
+import { exportToCsv } from '@/features/portfolio/lib/tradesCsv';
 import { useQuery } from 'convex/react';
 import { Download } from 'lucide-react';
 

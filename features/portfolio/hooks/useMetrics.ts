@@ -1,7 +1,7 @@
 'use client';
 
 import { api } from '@/convex/_generated/api';
-import { deriveMetrics, type Metrics } from '@/lib/calculations';
+import { deriveMetrics, type Metrics } from '@/features/portfolio/lib/calculations';
 import { useQuery } from 'convex/react';
 import { useMemo } from 'react';
 

@@ -2,9 +2,9 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
-import { formatUSD, formatUnits } from "@/lib/calculations";
-import type { PriceState } from "@/hooks/usePrice";
-import type { Metrics } from "@/lib/calculations";
+import { formatUSD, formatUnits } from "@/features/portfolio/lib/calculations";
+import type { PriceState } from "@/features/portfolio/hooks/usePrice";
+import type { Metrics } from "@/features/portfolio/lib/calculations";
 import { SummaryMetric } from "./SummaryMetric";
 import { PriceCard } from "./PriceCard";
 

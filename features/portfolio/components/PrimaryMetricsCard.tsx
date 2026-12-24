@@ -3,8 +3,8 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePrivacy } from '@/features/privacy/PrivacyContext';
-import type { Metrics } from '@/lib/calculations';
-import { formatPct, formatUSD } from '@/lib/calculations';
+import type { Metrics } from '@/features/portfolio/lib/calculations';
+import { formatPct, formatUSD } from '@/features/portfolio/lib/calculations';
 import { Eye, EyeOff } from 'lucide-react';
 import { SummaryMetric } from './SummaryMetric';
 

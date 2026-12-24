@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Upload } from "lucide-react";
-import { parseCsv, generateTemplate, type CsvRow, type ParseError } from "@/lib/csv";
+import { parseCsv, generateTemplate, type CsvRow, type ParseError } from "@/features/portfolio/lib/tradesCsv";
 
 export function ImportDialog() {
   const [open, setOpen] = useState(false);

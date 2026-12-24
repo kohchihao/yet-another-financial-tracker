@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Trash2 } from "lucide-react";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
-import { formatUSD, formatUnits } from "@/lib/calculations";
+import { formatUSD, formatUnits } from "@/features/portfolio/lib/calculations";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import type { Id } from "@/convex/_generated/dataModel";
 

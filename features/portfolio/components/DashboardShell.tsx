@@ -1,14 +1,14 @@
 'use client';
 
-import { ExportButton } from '@/components/csv/ExportButton';
-import { ImportDialog } from '@/components/csv/ImportDialog';
+import { ExportButton } from './ExportButton';
+import { ImportDialog } from './ImportDialog';
 import { ApiKeysDialog } from '@/components/mcp/ApiKeysDialog';
-import { AddTransactionSheet } from '@/components/transactions/AddTransactionSheet';
-import { TransactionTable } from '@/components/transactions/TransactionTable';
+import { AddTransactionSheet } from './AddTransactionSheet';
+import { TransactionTable } from './TransactionTable';
 import { Separator } from '@/components/ui/separator';
 import { api } from '@/convex/_generated/api';
-import { useMetrics } from '@/hooks/useMetrics';
-import { usePrice } from '@/hooks/usePrice';
+import { useMetrics } from '@/features/portfolio/hooks/useMetrics';
+import { usePrice } from '@/features/portfolio/hooks/usePrice';
 import { useQuery } from 'convex/react';
 import { PrimaryMetricsCard } from './PrimaryMetricsCard';
 import { SecondaryMetricsGrid } from './SecondaryMetricsGrid';

@@ -38,8 +38,8 @@ For a feature-by-feature map of routes, components, hooks, Convex functions, MCP
 
 1. All backend logic lives in `convex/`. Queries, mutations, and actions run serverless on Convex.
 2. `convex/transactions.ts` handles CSPX trade CRUD. `convex/prices.ts` fetches the live `CSPX.L` price via `yahoo-finance2`.
-3. Portfolio metrics derive client-side in `hooks/useMetrics.ts` using helpers in `lib/calculations.ts` and `lib/fifo.ts`.
-4. `hooks/usePrice.ts` manages the live price by calling `fetchCspxPrice`.
+3. Portfolio metrics derive client-side in `features/portfolio/hooks/useMetrics.ts` using helpers in `features/portfolio/lib/calculations.ts` and `features/portfolio/lib/trades.ts`.
+4. `features/portfolio/hooks/usePrice.ts` manages the live price by calling `fetchCspxPrice`.
 5. Credit card statements are imported over MCP into `convex/statements.ts` and displayed on `/dashboard/spending` and `/dashboard/transactions`.
 
 ### Auth

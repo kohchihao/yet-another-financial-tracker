@@ -5,8 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RefreshCw } from "lucide-react";
-import { formatUSD } from "@/lib/calculations";
-import type { PriceState } from "@/hooks/usePrice";
+import { formatUSD } from "@/features/portfolio/lib/calculations";
+import type { PriceState } from "@/features/portfolio/hooks/usePrice";
 
 interface PriceCardProps {
   priceState: PriceState;

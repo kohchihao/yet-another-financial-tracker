@@ -1,6 +1,6 @@
 'use client';
 
-import { DashboardShell } from '@/components/dashboard/DashboardShell';
+import { DashboardShell } from '@/features/portfolio/components/DashboardShell';
 
 export default function Home() {
   return <DashboardShell />;

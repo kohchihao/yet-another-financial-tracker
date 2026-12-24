@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { computeTotalUnits } from "./fifo";
+import { computeTotalUnits } from "./trades";
 
 test("units held are buys minus sells", () => {
   const trade = { date: "2026-01-15", priceUSD: 600, createdAt: 0 };

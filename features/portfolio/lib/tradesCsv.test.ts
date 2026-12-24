@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { exportToCsv, generateTemplate, parseCsv } from "./csv";
+import { exportToCsv, generateTemplate, parseCsv } from "./tradesCsv";
 
 const HEADER =
   "Date,Type,Price (USD),Units,Transaction Cost (USD),Invested Capital (USD),Total Capital Output (USD)";

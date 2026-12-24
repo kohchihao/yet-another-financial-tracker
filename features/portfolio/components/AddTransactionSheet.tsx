@@ -11,8 +11,8 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { api } from '@/convex/_generated/api';
-import { formatUSD } from '@/lib/calculations';
-import { computeTotalUnits } from '@/lib/fifo';
+import { formatUSD } from '@/features/portfolio/lib/calculations';
+import { computeTotalUnits } from '@/features/portfolio/lib/trades';
 import { useMutation, useQuery } from 'convex/react';
 import { Plus } from 'lucide-react';
 import { useCallback, useState } from 'react';
