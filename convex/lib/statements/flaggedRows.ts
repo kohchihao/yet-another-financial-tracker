@@ -30,9 +30,7 @@ export async function rowsWithFlags(ctx: QueryCtx, userId: Id<"users">, untilMon
   const flagged: FlaggedRow[] = [];
   for (const batch of byMonth.values()) {
     const flags = deriveFlags(batch, history);
-    batch.forEach((row, i) =>
-      flagged.push({ row, flags: flags[i].filter((f) => !row.dismissedFlags.includes(f)) }),
-    );
+    batch.forEach((row, i) => flagged.push({ row, flags: flags[i].filter((f) => !row.dismissedFlags.includes(f)) }));
     history.push(...batch);
   }
   return flagged;

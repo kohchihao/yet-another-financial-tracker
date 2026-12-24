@@ -62,8 +62,9 @@ export function spendingSummary(rows: SpendRow[], month: string): SpendingSummar
 
   const outgoingCents = byMonth.get(month) ?? 0;
   const previousMonthCents = byMonth.get(addMonths(month, -1)) ?? 0;
-  const window = Array.from({ length: 12 }, (_, i) => byMonth.get(addMonths(month, -i)))
-    .filter((cents) => cents !== undefined);
+  const window = Array.from({ length: 12 }, (_, i) => byMonth.get(addMonths(month, -i))).filter(
+    (cents) => cents !== undefined,
+  );
   const twelveMonthAvgCents =
     window.length === 0 ? null : Math.round(window.reduce((a, b) => a + b, 0) / window.length);
 

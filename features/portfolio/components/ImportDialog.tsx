@@ -32,9 +32,7 @@ export function ImportDialog() {
           />
 
           {vm.successMessage && (
-            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-              {vm.successMessage}
-            </p>
+            <p className="text-sm text-emerald-600 dark:text-emerald-400 font-medium">{vm.successMessage}</p>
           )}
 
           {(vm.validCount > 0 || vm.errors.length > 0) && (
@@ -51,7 +49,8 @@ export function ImportDialog() {
                   </p>
                   {vm.errors.map((err, i) => (
                     <p key={i} className="text-xs text-destructive/80">
-                      {err.row > 0 ? `Row ${err.row}: ` : ""}{err.reason}
+                      {err.row > 0 ? `Row ${err.row}: ` : ""}
+                      {err.reason}
                     </p>
                   ))}
                 </div>
@@ -59,11 +58,7 @@ export function ImportDialog() {
             </div>
           )}
 
-          <Button
-            onClick={vm.importFile}
-            disabled={!vm.canImport}
-            className="w-full"
-          >
+          <Button onClick={vm.importFile} disabled={!vm.canImport} className="w-full">
             {vm.importing ? "Importing..." : `Import ${vm.validCount} Transaction${vm.validCount !== 1 ? "s" : ""}`}
           </Button>
         </div>

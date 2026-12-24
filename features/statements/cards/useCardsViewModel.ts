@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useMutation, useQuery } from 'convex/react';
-import { useState } from 'react';
-import { api } from '@/convex/_generated/api';
-import type { Id } from '@/convex/_generated/dataModel';
-import { cardName } from '@/features/statements/lib/format';
-import { convexErrorMessage } from '@/lib/errors';
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { cardName } from "@/features/statements/lib/format";
+import { convexErrorMessage } from "@/lib/errors";
 
-const EMPTY_FORM = { issuer: '', product: '', last4: '', label: '' };
+const EMPTY_FORM = { issuer: "", product: "", last4: "", label: "" };
 export type CardForm = typeof EMPTY_FORM;
 
 export function useCardsViewModel() {
@@ -19,7 +19,7 @@ export function useCardsViewModel() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<{ id: Id<'cards'>; label: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: Id<"cards">; label: string } | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
@@ -56,8 +56,8 @@ export function useCardsViewModel() {
       description: cardName({ label: `${card.issuer} ${card.product}`, last4: card.last4 }),
       canMoveUp: i > 0,
       canMoveDown: i < all.length - 1,
-      moveUp: () => moveCard({ id: card._id, direction: 'up' }),
-      moveDown: () => moveCard({ id: card._id, direction: 'down' }),
+      moveUp: () => moveCard({ id: card._id, direction: "up" }),
+      moveDown: () => moveCard({ id: card._id, direction: "down" }),
       isEditing: editing?.id === card._id,
       startEdit: () => {
         setEditing({ id: card._id, label: card.label });
@@ -68,9 +68,9 @@ export function useCardsViewModel() {
     setField: (field: keyof CardForm, value: string) => setForm((f) => ({ ...f, [field]: value })),
     formError,
     saving,
-    canSubmit: !saving && Object.values(form).every((v) => v.trim() !== ''),
+    canSubmit: !saving && Object.values(form).every((v) => v.trim() !== ""),
     submit,
-    editLabel: editing?.label ?? '',
+    editLabel: editing?.label ?? "",
     setEditLabel: (label: string) => setEditing((e) => (e ? { ...e, label } : e)),
     editError,
     saveLabel,

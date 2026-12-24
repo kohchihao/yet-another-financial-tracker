@@ -16,7 +16,13 @@ test("formats SGD cents, months, days and foreign amounts", () => {
 });
 
 test("toCsv quotes fields with commas, quotes and line breaks", () => {
-  expect(toCsv(["a", "b"], [["x,y", 'say "hi"'], [1, "line\nbreak"]])).toBe(
-    'a,b\r\n"x,y","say ""hi"""\r\n1,"line\nbreak"\r\n',
-  );
+  expect(
+    toCsv(
+      ["a", "b"],
+      [
+        ["x,y", 'say "hi"'],
+        [1, "line\nbreak"],
+      ],
+    ),
+  ).toBe('a,b\r\n"x,y","say ""hi"""\r\n1,"line\nbreak"\r\n');
 });

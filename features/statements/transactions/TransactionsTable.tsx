@@ -19,7 +19,11 @@ export function TransactionsTable({ rows, selection, sorting, categoryMenu }: Pr
         <TableHeader className="bg-muted/50">
           <TableRow>
             <TableHead className="w-8">
-              <Checkbox aria-label="Select all rows on this page" checked={selection.allSelected} onCheckedChange={selection.toggleAll} />
+              <Checkbox
+                aria-label="Select all rows on this page"
+                checked={selection.allSelected}
+                onCheckedChange={selection.toggleAll}
+              />
             </TableHead>
             <SortHead sorting={sorting} sortKey="date" label="Txn date" />
             <TableHead>Posted</TableHead>
@@ -38,11 +42,15 @@ export function TransactionsTable({ rows, selection, sorting, categoryMenu }: Pr
           {rows.map((row) => (
             <TableRow
               key={row.id}
-              data-state={row.isSelected ? 'selected' : undefined}
-              className={cn(row.excluded && 'text-muted-foreground')}
+              data-state={row.isSelected ? "selected" : undefined}
+              className={cn(row.excluded && "text-muted-foreground")}
             >
               <TableCell>
-                <Checkbox aria-label={`Select ${row.description}`} checked={row.isSelected} onCheckedChange={row.toggleSelected} />
+                <Checkbox
+                  aria-label={`Select ${row.description}`}
+                  checked={row.isSelected}
+                  onCheckedChange={row.toggleSelected}
+                />
               </TableCell>
               <TableCell>{row.date}</TableCell>
               <TableCell className="text-muted-foreground">{row.posted}</TableCell>
@@ -82,15 +90,15 @@ function SortHead({
   className?: string;
 }) {
   const direction = sorting.direction(sortKey);
-  const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
+  const Icon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown;
   return (
     <TableHead
       className={className}
-      aria-sort={direction ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}
+      aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
     >
       <button type="button" onClick={() => sorting.toggle(sortKey)} className="inline-flex items-center gap-1">
         {label}
-        <Icon className={cn('size-3.5', !direction && 'text-muted-foreground/60')} />
+        <Icon className={cn("size-3.5", !direction && "text-muted-foreground/60")} />
       </button>
     </TableHead>
   );

@@ -31,7 +31,8 @@ export function periodLabel(start: string, end: string): string {
 
 /** { currency: "USD", amountMinor: 31200 } -> "USD 312.00", using the currency's own decimals. */
 export function formatForeign({ currency, amountMinor }: { currency: string; amountMinor: number }): string {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const digits =
+    new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   return `${currency} ${(amountMinor / 10 ** digits).toLocaleString("en-SG", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 

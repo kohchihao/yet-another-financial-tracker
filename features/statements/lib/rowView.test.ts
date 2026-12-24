@@ -33,7 +33,12 @@ test("only fees and interest count as fees", () => {
 });
 
 test("toCsvCells keeps amounts plain and joins flag labels", () => {
-  expect(toCsvCells(ROW)).toEqual({ card: "UOB PPV 4821", amount: "13.08", foreign: "USD 10.00", flags: "Price up; FX fee" });
+  expect(toCsvCells(ROW)).toEqual({
+    card: "UOB PPV 4821",
+    amount: "13.08",
+    foreign: "USD 10.00",
+    flags: "Price up; FX fee",
+  });
   expect(toCsvCells({ ...ROW, amountCents: -50000, foreign: undefined, flags: [] })).toMatchObject({
     amount: "-500.00",
     foreign: "",

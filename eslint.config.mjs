@@ -3,10 +3,12 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 // Folder rules, explained in AGENTS.md.
-const uiPackages = ["react", "react-dom", "convex/react", "next/navigation", "recharts", "lucide-react"].map((name) => ({
-  name,
-  message: "lib/ and features/*/lib are plain functions with no React. Put this in a component or hook.",
-}));
+const uiPackages = ["react", "react-dom", "convex/react", "next/navigation", "recharts", "lucide-react"].map(
+  (name) => ({
+    name,
+    message: "lib/ and features/*/lib are plain functions with no React. Put this in a component or hook.",
+  }),
+);
 const onlyLibMessage = "Only features/*/lib may be imported here, because Convex bundles it.";
 const featuresOutsideLib = { regex: "features/(?![^/]+/lib/)", message: onlyLibMessage };
 // The same rule for a relative path between features: "../../shell/navItems".

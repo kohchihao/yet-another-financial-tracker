@@ -46,9 +46,7 @@ export function AddTransactionSheet({ unitsHeld }: { unitsHeld: number }) {
                   type="button"
                   onClick={() => vm.setField("type", type)}
                   className={`flex-1 py-2 text-sm font-medium transition-colors ${
-                    vm.form.type === type
-                      ? activeClass
-                      : "bg-background text-muted-foreground hover:text-foreground"
+                    vm.form.type === type ? activeClass : "bg-background text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {type}

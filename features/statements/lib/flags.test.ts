@@ -51,11 +51,13 @@ test("price up: a subscription above its last earlier charge", () => {
 });
 
 test("possible duplicate: second identical charge on the same card and day", () => {
-  const grab = row({ txnDate: "2026-12-12", description: "GRAB* RIDES SINGAPORE", amountCents: 1840, category: "Transport" });
-  const flags = deriveFlags(
-    [grab, { ...grab }, { ...grab, cardId: "citi" }, { ...grab, amountCents: 1841 }],
-    history,
-  );
+  const grab = row({
+    txnDate: "2026-12-12",
+    description: "GRAB* RIDES SINGAPORE",
+    amountCents: 1840,
+    category: "Transport",
+  });
+  const flags = deriveFlags([grab, { ...grab }, { ...grab, cardId: "citi" }, { ...grab, amountCents: 1841 }], history);
   expect(flags).toEqual([[], ["possible_duplicate"], [], []]);
 });
 

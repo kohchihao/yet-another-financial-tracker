@@ -57,7 +57,9 @@ export const TYPE_MAP: Record<string, RowKind> = {
 export function mapCategory(sheetCategory: string): Category {
   const mapped = CATEGORY_MAP[sheetCategory.trim()];
   if (mapped) return mapped;
-  return (CATEGORIES as readonly string[]).includes(sheetCategory.trim()) ? (sheetCategory.trim() as Category) : "Other";
+  return (CATEGORIES as readonly string[]).includes(sheetCategory.trim())
+    ? (sheetCategory.trim() as Category)
+    : "Other";
 }
 
 /**
@@ -144,7 +146,9 @@ export function derivePeriod(statementMonth: string, txnDates: string[]): { peri
 
 /** Per-group sha256: the file's hash plus month and card, so groups differ and a rerun repeats them. */
 export function groupSha256(fileSha256: string, statementMonth: string, issuer: string, last4: string): string {
-  return createHash("sha256").update(`sheet-backfill\n${fileSha256}\n${statementMonth}\n${issuer}\n${last4}`).digest("hex");
+  return createHash("sha256")
+    .update(`sheet-backfill\n${fileSha256}\n${statementMonth}\n${issuer}\n${last4}`)
+    .digest("hex");
 }
 
 export type SkippedRow = { line: number; reason: string };
@@ -179,7 +183,9 @@ export function planBackfill(csvText: string, filename?: string): BackfillPlan {
 
   records.forEach((cells, i) => {
     const line = i + 2;
-    const rec = Object.fromEntries(SHEET_HEADER.map((col) => [col, (cells[index.get(col)!] ?? "").trim()])) as SheetRecord;
+    const rec = Object.fromEntries(
+      SHEET_HEADER.map((col) => [col, (cells[index.get(col)!] ?? "").trim()]),
+    ) as SheetRecord;
     const skip = (reason: string) => skipped.push({ line, reason });
 
     const sheetType = rec.Type;
@@ -235,9 +241,16 @@ export function planBackfill(csvText: string, filename?: string): BackfillPlan {
         payload: {
           card: { issuer, last4 },
           statementMonth,
-          ...derivePeriod(statementMonth, rows.map((r) => r.txnDate)),
+          ...derivePeriod(
+            statementMonth,
+            rows.map((r) => r.txnDate),
+          ),
           printedTotal: formatCents(total),
-          source: { kind: "sheet", sha256: groupSha256(fileSha256, statementMonth, issuer, last4), ...(filename ? { filename } : {}) },
+          source: {
+            kind: "sheet",
+            sha256: groupSha256(fileSha256, statementMonth, issuer, last4),
+            ...(filename ? { filename } : {}),
+          },
           rows,
         },
       };

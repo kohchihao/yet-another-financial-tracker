@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { api } from '@/convex/_generated/api';
-import { errorMessage } from '@/lib/errors';
-import { useAction } from 'convex/react';
-import { useCallback, useEffect, useState } from 'react';
+import { api } from "@/convex/_generated/api";
+import { errorMessage } from "@/lib/errors";
+import { useAction } from "convex/react";
+import { useCallback, useEffect, useState } from "react";
 
 export interface PriceState {
   fetchedPrice: number | null;
@@ -33,7 +33,7 @@ export function usePrice(): PriceState {
       setFetchedPrice(result.priceUSD);
       setFetchedAt(result.fetchedAt);
     } catch (e) {
-      setError(errorMessage(e, 'Failed to fetch price'));
+      setError(errorMessage(e, "Failed to fetch price"));
     } finally {
       setIsLoading(false);
     }

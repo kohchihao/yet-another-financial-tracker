@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { ArrowDown, ArrowUp, Pencil } from 'lucide-react';
-import { FormField } from '@/components/FormField';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { useCardsViewModel, type CardForm } from './useCardsViewModel';
+import { ArrowDown, ArrowUp, Pencil } from "lucide-react";
+import { FormField } from "@/components/FormField";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useCardsViewModel, type CardForm } from "./useCardsViewModel";
 
-const FIELDS: { field: keyof CardForm; label: string; placeholder: string; inputMode?: 'numeric' }[] = [
-  { field: 'issuer', label: 'Issuer', placeholder: 'UOB' },
-  { field: 'product', label: 'Product', placeholder: 'PPV' },
-  { field: 'last4', label: 'Last 4 digits', placeholder: '4821', inputMode: 'numeric' },
-  { field: 'label', label: 'Label', placeholder: 'UOB PPV' },
+const FIELDS: { field: keyof CardForm; label: string; placeholder: string; inputMode?: "numeric" }[] = [
+  { field: "issuer", label: "Issuer", placeholder: "UOB" },
+  { field: "product", label: "Product", placeholder: "PPV" },
+  { field: "last4", label: "Last 4 digits", placeholder: "4821", inputMode: "numeric" },
+  { field: "label", label: "Label", placeholder: "UOB PPV" },
 ];
 
 export function CardsSettings() {
@@ -36,12 +36,12 @@ export function CardsSettings() {
                 onChange={(e) => vm.setField(field, e.target.value)}
                 placeholder={placeholder}
                 inputMode={inputMode}
-                maxLength={field === 'last4' ? 4 : 40}
+                maxLength={field === "last4" ? 4 : 40}
               />
             ))}
             <div className="flex items-center gap-3 sm:col-span-2">
               <Button type="submit" disabled={!vm.canSubmit}>
-                {vm.saving ? 'Adding…' : 'Add card'}
+                {vm.saving ? "Adding…" : "Add card"}
               </Button>
               {vm.formError && (
                 <p role="alert" className="text-sm text-destructive">
@@ -97,7 +97,12 @@ export function CardsSettings() {
                         <p className="truncate font-medium">{card.label}</p>
                         <p className="text-xs text-muted-foreground">{card.description}</p>
                       </div>
-                      <Button size="icon-sm" variant="ghost" aria-label={`Rename ${card.label}`} onClick={card.startEdit}>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Rename ${card.label}`}
+                        onClick={card.startEdit}
+                      >
                         <Pencil />
                       </Button>
                     </>

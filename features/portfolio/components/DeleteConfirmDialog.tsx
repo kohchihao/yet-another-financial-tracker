@@ -24,8 +24,7 @@ export function DeleteConfirmDialog({ open, onCancel, onConfirm }: DeleteConfirm
         <AlertDialogHeader>
           <AlertDialogTitle>Delete transaction?</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete this transaction? This cannot be
-            undone.
+            Are you sure you want to delete this transaction? This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

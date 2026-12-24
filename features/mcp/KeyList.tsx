@@ -14,9 +14,7 @@ export function KeyList({ keys }: { keys: ApiKeyView[] | undefined }) {
             <div className="flex items-center gap-2">
               <span className="truncate font-medium">{key.name}</span>
               {key.isReadOnly && <Badge variant="outline">Read only</Badge>}
-              {key.isRevoked && (
-                <Badge variant="secondary">Revoked</Badge>
-              )}
+              {key.isRevoked && <Badge variant="secondary">Revoked</Badge>}
             </div>
             <p className="text-xs text-muted-foreground">
               <code>{key.prefix}…</code> · created {key.created}

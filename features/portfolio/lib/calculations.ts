@@ -17,26 +17,18 @@ export interface Metrics {
   avgCostPerUnitWithFees: number;
 }
 
-export function deriveMetrics(
-  summary: PortfolioSummary,
-  priceUSD: number
-): Metrics {
+export function deriveMetrics(summary: PortfolioSummary, priceUSD: number): Metrics {
   const { totalUnits, totalInvestedCapital, totalCapitalOutput } = summary;
 
   const marketValue = totalUnits * priceUSD;
   const capitalGainLoss = marketValue - totalCapitalOutput;
-  const capitalGainLossPct =
-    totalCapitalOutput > 0 ? capitalGainLoss / totalCapitalOutput : 0;
+  const capitalGainLossPct = totalCapitalOutput > 0 ? capitalGainLoss / totalCapitalOutput : 0;
   const roic = marketValue - totalInvestedCapital;
-  const roicPct =
-    totalInvestedCapital > 0 ? roic / totalInvestedCapital : 0;
+  const roicPct = totalInvestedCapital > 0 ? roic / totalInvestedCapital : 0;
   const returnOnTotalCapital = marketValue - totalCapitalOutput;
-  const returnOnTotalCapitalPct =
-    totalCapitalOutput > 0 ? returnOnTotalCapital / totalCapitalOutput : 0;
-  const avgCostPerUnit =
-    totalUnits > 0 ? totalInvestedCapital / totalUnits : 0;
-  const avgCostPerUnitWithFees =
-    totalUnits > 0 ? totalCapitalOutput / totalUnits : 0;
+  const returnOnTotalCapitalPct = totalCapitalOutput > 0 ? returnOnTotalCapital / totalCapitalOutput : 0;
+  const avgCostPerUnit = totalUnits > 0 ? totalInvestedCapital / totalUnits : 0;
+  const avgCostPerUnitWithFees = totalUnits > 0 ? totalCapitalOutput / totalUnits : 0;
 
   return {
     marketValue,

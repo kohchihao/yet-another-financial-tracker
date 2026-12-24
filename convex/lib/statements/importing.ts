@@ -62,9 +62,7 @@ interface ImportArgs {
 export async function importStatement(ctx: MutationCtx, { userId, payload, dryRun, keyId }: ImportArgs) {
   const seen = await ctx.db
     .query("statements")
-    .withIndex("by_userId_and_source_sha256", (q) =>
-      q.eq("userId", userId).eq("source.sha256", payload.source.sha256),
-    )
+    .withIndex("by_userId_and_source_sha256", (q) => q.eq("userId", userId).eq("source.sha256", payload.source.sha256))
     .first();
   if (seen) return { ok: true, status: "already_imported", statementId: seen._id } as const;
 

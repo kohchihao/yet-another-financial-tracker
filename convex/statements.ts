@@ -106,7 +106,10 @@ export const getSpending = internalQuery({
   args: { userId: v.id("users"), month: vMonth },
   handler: async (ctx, { userId, month }) => {
     const flagged = await rowsWithFlags(ctx, userId, addMonths(month, 1));
-    const { byCard, ...summary } = spendingSummary(flagged.map(({ row }) => row), month);
+    const { byCard, ...summary } = spendingSummary(
+      flagged.map(({ row }) => row),
+      month,
+    );
     const cards = new Map((await userCards(ctx, userId)).map((card) => [card._id as string, card]));
     return {
       ...summary,
@@ -170,14 +173,9 @@ export const spendingDashboard = query({
     const withData = [...new Set(rows.map((row) => row.txnDate.slice(0, 7)))].sort().reverse();
     const month = args.month ?? withData[0] ?? todayInAppTimeZone().slice(0, 7);
     const summary = spendingSummary(rows, month);
-    const [topCategory, topCategoryCents] =
-      Object.entries(summary.byCategory).sort(([, a], [, b]) => b - a)[0] ?? [];
-    const monthRows = flagged
-      .filter(({ row }) => row.txnDate.startsWith(month) && isOutgoing(row))
-      .reverse();
-    const imported = await Promise.all(
-      cards.map((card) => importing.findStatement(ctx, userId, card._id, month)),
-    );
+    const [topCategory, topCategoryCents] = Object.entries(summary.byCategory).sort(([, a], [, b]) => b - a)[0] ?? [];
+    const monthRows = flagged.filter(({ row }) => row.txnDate.startsWith(month) && isOutgoing(row)).reverse();
+    const imported = await Promise.all(cards.map((card) => importing.findStatement(ctx, userId, card._id, month)));
     return {
       ...summary,
       months: [...new Set([month, ...withData])].sort().reverse(),
@@ -188,7 +186,10 @@ export const spendingDashboard = query({
       cardCount: cards.length,
       chart: {
         cards: cards.map(({ _id, label, last4 }) => ({ id: _id, label, last4 })),
-        points: outgoingByCard(rows, Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11))),
+        points: outgoingByCard(
+          rows,
+          Array.from({ length: 12 }, (_, i) => addMonths(month, i - 11)),
+        ),
       },
       rows: monthRows.map(spendingRowView(cards)),
     };
@@ -221,7 +222,8 @@ export const transactions = query({
     const current = Math.min(Math.max(1, Math.floor(page)), pageCount);
     const start = (current - 1) * TRANSACTIONS_PAGE_SIZE;
     const pageRows = matches.slice(start, start + TRANSACTIONS_PAGE_SIZE);
-    const sum = (rows: FlaggedRow[]) => rows.reduce((cents, { row }) => cents + (row.excluded ? 0 : row.amountCents), 0);
+    const sum = (rows: FlaggedRow[]) =>
+      rows.reduce((cents, { row }) => cents + (row.excluded ? 0 : row.amountCents), 0);
     return {
       hasStatements: flagged.length > 0,
       months: [...new Set(flagged.map(({ row }) => row.txnDate.slice(0, 7)))].sort().reverse(),

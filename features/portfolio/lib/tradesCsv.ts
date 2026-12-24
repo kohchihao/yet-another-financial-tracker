@@ -33,15 +33,9 @@ export function exportToCsv(transactions: ExportTransaction[]): string {
   const lines: string[] = [CSV_HEADERS.join(",")];
   for (const t of transactions) {
     lines.push(
-      [
-        t.date,
-        t.type,
-        t.priceUSD,
-        t.units,
-        t.transactionCostUSD,
-        t.investedCapitalUSD,
-        t.totalCapitalOutputUSD,
-      ].join(",")
+      [t.date, t.type, t.priceUSD, t.units, t.transactionCostUSD, t.investedCapitalUSD, t.totalCapitalOutputUSD].join(
+        ",",
+      ),
     );
   }
   return lines.join("\n");

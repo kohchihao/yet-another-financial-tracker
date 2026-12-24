@@ -31,9 +31,8 @@ export function ApiKeysDialog() {
         <DialogHeader>
           <DialogTitle>AI access (MCP)</DialogTitle>
           <DialogDescription>
-            Let AI tools add purchases, import statements and read your data.
-            Connect them to the endpoint below with an API key as a bearer
-            token. Read-only keys can&apos;t add purchases or import statements.
+            Let AI tools add purchases, import statements and read your data. Connect them to the endpoint below with an
+            API key as a bearer token. Read-only keys can&apos;t add purchases or import statements.
           </DialogDescription>
         </DialogHeader>
 
@@ -41,22 +40,16 @@ export function ApiKeysDialog() {
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">Endpoint</p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-md bg-muted px-2 py-1.5 text-xs">
-                {vm.endpoint}
-              </code>
+              <code className="flex-1 truncate rounded-md bg-muted px-2 py-1.5 text-xs">{vm.endpoint}</code>
               <CopyButton text={vm.endpoint} label="Copy endpoint" />
             </div>
           </div>
 
           {vm.newKey ? (
             <div className="space-y-1.5 rounded-md border border-primary/40 p-3">
-              <p className="text-xs font-medium">
-                Copy your new key now — it won&apos;t be shown again.
-              </p>
+              <p className="text-xs font-medium">Copy your new key now — it won&apos;t be shown again.</p>
               <div className="flex items-center gap-2">
-                <code className="flex-1 break-all rounded-md bg-muted px-2 py-1.5 text-xs">
-                  {vm.newKey}
-                </code>
+                <code className="flex-1 break-all rounded-md bg-muted px-2 py-1.5 text-xs">{vm.newKey}</code>
                 <CopyButton text={vm.newKey} label="Copy API key" />
               </div>
               <p className="text-xs text-muted-foreground">

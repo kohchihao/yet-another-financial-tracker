@@ -4,4 +4,4 @@ import type { TransactionRow } from "./useStatementTransactionsViewModel";
 
 /** Amounts are struck through when excluded, red for fees and interest. */
 export const amountClass = (row: TransactionRow) =>
-  cn('text-right tabular-nums whitespace-nowrap', row.excluded ? 'line-through' : row.isFee && TONE.bad);
+  cn("text-right tabular-nums whitespace-nowrap", row.excluded ? "line-through" : row.isFee && TONE.bad);

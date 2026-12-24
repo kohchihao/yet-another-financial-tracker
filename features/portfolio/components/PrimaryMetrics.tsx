@@ -28,9 +28,7 @@ export function PrimaryMetrics({ metrics }: { metrics: Metrics | null }) {
           <PrivacyButton />
         </CardHeader>
         <CardContent>
-          <p className="text-3xl font-bold tabular-nums">
-            {metrics ? mask.usd(formatUSD(metrics.marketValue)) : "—"}
-          </p>
+          <p className="text-3xl font-bold tabular-nums">{metrics ? mask.usd(formatUSD(metrics.marketValue)) : "—"}</p>
         </CardContent>
       </Card>
       {gain("Capital Gain / Loss incl. fees", "capitalGainLoss", "capitalGainLossPct")}

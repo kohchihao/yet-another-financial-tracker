@@ -1,18 +1,8 @@
 import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
-import {
-  action,
-  internalMutation,
-  mutation,
-  query,
-} from "./_generated/server";
+import { action, internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import {
-  API_KEY_DISPLAY_LENGTH,
-  API_KEY_PREFIX,
-  apiKeyScope,
-  hashApiKey,
-} from "./lib/apiKeys";
+import { API_KEY_DISPLAY_LENGTH, API_KEY_PREFIX, apiKeyScope, hashApiKey } from "./lib/apiKeys";
 import { requireUser, requireUserInAction } from "./lib/session";
 
 /** Only refresh `lastUsedAt` once per minute to avoid a write on every MCP request. */

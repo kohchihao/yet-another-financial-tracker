@@ -40,8 +40,7 @@ const mcp = httpAction(async (ctx, request) => {
   registerTrackerTools(server, {
     canWrite,
     addPurchase: (args) => ctx.runMutation(internal.mcp.addPurchase, { userId, ...args }),
-    listTransactions: (sinceDate) =>
-      ctx.runQuery(internal.mcp.listTransactions, { userId, sinceDate }),
+    listTransactions: (sinceDate) => ctx.runQuery(internal.mcp.listTransactions, { userId, sinceDate }),
     getPortfolioSummary: () => ctx.runQuery(internal.mcp.getPortfolioSummary, { userId }),
     fetchCspxPrice: () => ctx.runAction(internal.prices.cspxPrice, {}),
   });

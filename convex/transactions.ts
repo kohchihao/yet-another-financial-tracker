@@ -2,11 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { computeTotalUnits, exceedsHoldings, roundUnits } from "../features/portfolio/lib/trades";
 import { requireUser } from "./lib/session";
-import {
-  insertTrade,
-  listUserTransactions,
-  summarisePortfolio,
-} from "./lib/transactions";
+import { insertTrade, listUserTransactions, summarisePortfolio } from "./lib/transactions";
 
 /**
  * Returns all transactions belonging to the current user, sorted latest-first.
@@ -113,9 +109,7 @@ export const addSellTransaction = mutation({
     const totalUnits = computeTotalUnits(allTransactions);
     const units = roundUnits(args.units);
     if (exceedsHoldings(units, totalUnits)) {
-      throw new Error(
-        `Insufficient units. You hold ${totalUnits.toFixed(4)} but tried to sell ${units.toFixed(4)}.`
-      );
+      throw new Error(`Insufficient units. You hold ${totalUnits.toFixed(4)} but tried to sell ${units.toFixed(4)}.`);
     }
 
     return insertTrade(ctx, userId, "SELL", args);
@@ -159,7 +153,7 @@ export const importTransactions = mutation({
         priceUSD: v.number(),
         units: v.number(),
         transactionCostUSD: v.number(),
-      })
+      }),
     ),
   },
   handler: async (ctx, args) => {

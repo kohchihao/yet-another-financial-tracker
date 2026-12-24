@@ -19,8 +19,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function deriveTradeFields(input: TradeInput) {
   const units = roundUnits(input.units);
   const investedCapitalUSD = Math.round(input.priceUSD * units * 100) / 100;
-  const totalCapitalOutputUSD =
-    Math.round((investedCapitalUSD + input.transactionCostUSD) * 100) / 100;
+  const totalCapitalOutputUSD = Math.round((investedCapitalUSD + input.transactionCostUSD) * 100) / 100;
   return { units, investedCapitalUSD, totalCapitalOutputUSD };
 }
 
@@ -38,10 +37,7 @@ export function assertValidTradeInput(input: TradeInput): void {
   if (!Number.isFinite(input.units) || input.units <= 0) {
     throw new ConvexError("units must be a positive number.");
   }
-  if (
-    !Number.isFinite(input.transactionCostUSD) ||
-    input.transactionCostUSD < 0
-  ) {
+  if (!Number.isFinite(input.transactionCostUSD) || input.transactionCostUSD < 0) {
     throw new ConvexError("transactionCostUSD must be zero or a positive number.");
   }
 }
@@ -51,10 +47,9 @@ export async function insertTrade(
   ctx: MutationCtx,
   userId: string,
   type: TradeType,
-  input: TradeInput
+  input: TradeInput,
 ): Promise<Id<"transactions">> {
-  const { units, investedCapitalUSD, totalCapitalOutputUSD } =
-    deriveTradeFields(input);
+  const { units, investedCapitalUSD, totalCapitalOutputUSD } = deriveTradeFields(input);
   return ctx.db.insert("transactions", {
     userId,
     type,
@@ -81,17 +76,15 @@ export function summarisePortfolio(
     investedCapitalUSD: number;
     totalCapitalOutputUSD: number;
     transactionCostUSD: number;
-  }>
+  }>,
 ): PortfolioSummary {
   return transactions.reduce(
     (acc, t) => {
       const sign = t.type === "BUY" ? 1 : -1;
       return {
         totalUnits: acc.totalUnits + sign * t.units,
-        totalInvestedCapital:
-          acc.totalInvestedCapital + sign * t.investedCapitalUSD,
-        totalCapitalOutput:
-          acc.totalCapitalOutput + sign * t.totalCapitalOutputUSD,
+        totalInvestedCapital: acc.totalInvestedCapital + sign * t.investedCapitalUSD,
+        totalCapitalOutput: acc.totalCapitalOutput + sign * t.totalCapitalOutputUSD,
         totalTransactionCost: acc.totalTransactionCost + t.transactionCostUSD,
       };
     },
@@ -100,7 +93,7 @@ export function summarisePortfolio(
       totalInvestedCapital: 0,
       totalCapitalOutput: 0,
       totalTransactionCost: 0,
-    }
+    },
   );
 }
 
@@ -109,11 +102,7 @@ export function summarisePortfolio(
  * When `sinceDate` (YYYY-MM-DD, inclusive) is given, the `by_userId_date`
  * index bounds the scan to that range.
  */
-export async function listUserTransactions(
-  ctx: QueryCtx,
-  userId: string,
-  sinceDate?: string
-) {
+export async function listUserTransactions(ctx: QueryCtx, userId: string, sinceDate?: string) {
   const rows =
     sinceDate === undefined
       ? await ctx.db
@@ -122,9 +111,7 @@ export async function listUserTransactions(
           .collect()
       : await ctx.db
           .query("transactions")
-          .withIndex("by_userId_date", (q) =>
-            q.eq("userId", userId).gte("date", sinceDate)
-          )
+          .withIndex("by_userId_date", (q) => q.eq("userId", userId).gte("date", sinceDate))
           .collect();
   return rows.sort((a, b) => {
     if (b.date !== a.date) return b.date.localeCompare(a.date);

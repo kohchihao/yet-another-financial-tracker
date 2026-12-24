@@ -17,8 +17,8 @@ import { useStatementTransactionsViewModel } from "./useStatementTransactionsVie
 /** /dashboard/transactions: credit card rows. CSPX trades are in features/portfolio. */
 export function StatementTransactionsPage() {
   const vm = useStatementTransactionsViewModel();
-  if (vm.status === 'loading') return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
-  if (vm.status === 'empty') {
+  if (vm.status === "loading") return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  if (vm.status === "empty") {
     return (
       <div className="w-full px-4 py-6">
         <NoStatements />

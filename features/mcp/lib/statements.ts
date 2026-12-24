@@ -9,7 +9,7 @@ import { errorResult, jsonResult, readOnlyResult } from "./server";
 
 type S = typeof internal.statements;
 type Bound<F extends FunctionReference<"query" | "mutation", "internal">> = (
-  args: Omit<FunctionArgs<F>, "userId">
+  args: Omit<FunctionArgs<F>, "userId">,
 ) => Promise<FunctionReturnType<F>>;
 
 /** The statement functions, bound to the key's user by the HTTP action (convex/http.ts). */
@@ -65,10 +65,11 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
     "list_cards",
     {
       title: "List cards",
-      description: "The owner's credit cards (issuer, product, last4, label). Statements can only be imported for these.",
+      description:
+        "The owner's credit cards (issuer, product, last4, label). Statements can only be imported for these.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => run(() => backend.listCards({}))
+    () => run(() => backend.listCards({})),
   );
 
   server.registerTool(
@@ -80,7 +81,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
         "Apply the rules yourself when categorising rows; the server stores the category you send.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => run(() => backend.listCategories({}))
+    () => run(() => backend.listCategories({})),
   );
 
   server.registerTool(
@@ -98,7 +99,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
     async ({ dryRun, ...payload }) => {
       if (!backend.canWrite) return readOnlyResult("import statements");
       return run(() => backend.importStatement({ payload, dryRun }));
-    }
+    },
   );
 
   server.registerTool(
@@ -116,7 +117,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
     async ({ statementId, dryRun, ...payload }) => {
       if (!backend.canWrite) return readOnlyResult("replace statements");
       return run(() => backend.replaceStatement({ statementId, payload, dryRun }));
-    }
+    },
   );
 
   server.registerTool(
@@ -132,7 +133,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
     ({ from, to }) => {
       const end = to ?? todayInAppTimeZone().slice(0, 7);
       return run(() => backend.listStatements({ from: from ?? addMonths(end, -11), to: end }));
-    }
+    },
   );
 
   server.registerTool(
@@ -145,7 +146,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
       inputSchema: z.object({ month }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ month }) => run(() => backend.getSpending({ month }))
+    ({ month }) => run(() => backend.getSpending({ month })),
   );
 
   server.registerTool(
@@ -165,7 +166,7 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (args) => run(() => backend.listSpendRows(args))
+    (args) => run(() => backend.listSpendRows(args)),
   );
 
   server.registerPrompt(
@@ -174,6 +175,6 @@ export function registerStatementTools(server: McpServer, backend: StatementsBac
       title: "Process statements",
       description: "Steps for importing credit card statement PDFs with these tools.",
     },
-    () => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text: PROCESS_STATEMENTS } }] })
+    () => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text: PROCESS_STATEMENTS } }] }),
   );
 }

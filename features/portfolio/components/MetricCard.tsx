@@ -13,11 +13,7 @@ interface MetricCardProps {
 /** A card with one labelled figure and, for gains, its percentage. */
 export function MetricCard({ label, value, pct, positive = null, className }: MetricCardProps) {
   const color =
-    positive === null
-      ? ""
-      : positive
-        ? "text-emerald-600 dark:text-emerald-400"
-        : "text-red-600 dark:text-red-400";
+    positive === null ? "" : positive ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
   return (
     <Card className={className}>
       <CardContent className="pt-4">

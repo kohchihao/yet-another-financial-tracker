@@ -26,7 +26,10 @@ export function CategoryMenu({
         aria-label={`Category for ${row.description}: ${row.category}`}
         render={
           compact ? (
-            <button type="button" className="inline-flex items-center gap-0.5 underline decoration-dotted underline-offset-2" />
+            <button
+              type="button"
+              className="inline-flex items-center gap-0.5 underline decoration-dotted underline-offset-2"
+            />
           ) : (
             <Button variant="outline" size="xs" />
           )

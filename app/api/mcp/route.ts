@@ -8,7 +8,14 @@ const convexSiteUrl =
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
   process.env.NEXT_PUBLIC_CONVEX_URL?.replace(/\.convex\.cloud$/, ".convex.site");
 
-const REQUEST_HEADERS = ["authorization", "content-type", "accept", "mcp-protocol-version", "mcp-session-id", "last-event-id"];
+const REQUEST_HEADERS = [
+  "authorization",
+  "content-type",
+  "accept",
+  "mcp-protocol-version",
+  "mcp-session-id",
+  "last-event-id",
+];
 const RESPONSE_HEADERS = ["content-type", "cache-control", "www-authenticate", "mcp-session-id"];
 
 function pick(from: Headers, names: string[]): Headers {

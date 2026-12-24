@@ -13,10 +13,7 @@ export function apiKeyScope(key: Pick<Doc<"apiKeys">, "scope">): "read" | "write
 
 /** Hex-encoded SHA-256 of the raw key. Only this hash is persisted. */
 export async function hashApiKey(rawKey: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(rawKey)
-  );
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawKey));
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");

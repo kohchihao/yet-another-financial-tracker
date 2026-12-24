@@ -19,16 +19,14 @@ const allowed = {
   avatarUrl: "https://example.com/a.png",
 };
 
-function method(
-  profile: {
-    id: string;
-    login: string;
-    emailVerified: boolean;
-    name?: string;
-    email?: string;
-    avatarUrl?: string;
-  },
-) {
+function method(profile: {
+  id: string;
+  login: string;
+  emailVerified: boolean;
+  name?: string;
+  email?: string;
+  avatarUrl?: string;
+}) {
   return { name: "github" as const, profile };
 }
 

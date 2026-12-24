@@ -1,11 +1,6 @@
 import { merchantKey } from "./flags";
 import { parseCents } from "./money";
-import {
-  INCOMING_KINDS,
-  type RowKind,
-  type StatementInput,
-  type StatementRowInput,
-} from "./schema";
+import { INCOMING_KINDS, type RowKind, type StatementInput, type StatementRowInput } from "./schema";
 
 export type ParsedRow = Omit<StatementRowInput, "amount"> & {
   amountCents: number;

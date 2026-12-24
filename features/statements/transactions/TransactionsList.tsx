@@ -11,8 +11,13 @@ export function TransactionsList({ rows, categoryMenu }: Pick<TransactionsView, 
   return (
     <ul className="divide-y md:hidden">
       {rows.map((row) => (
-        <li key={row.id} className={cn('flex gap-3 py-3', row.excluded && 'text-muted-foreground')}>
-          <Checkbox className="mt-1" aria-label={`Select ${row.description}`} checked={row.isSelected} onCheckedChange={row.toggleSelected} />
+        <li key={row.id} className={cn("flex gap-3 py-3", row.excluded && "text-muted-foreground")}>
+          <Checkbox
+            className="mt-1"
+            aria-label={`Select ${row.description}`}
+            checked={row.isSelected}
+            onCheckedChange={row.toggleSelected}
+          />
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-start justify-between gap-3">
               <span className="font-medium">{row.description}</span>

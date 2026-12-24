@@ -46,9 +46,7 @@ export function OutgoingChart({ chart }: { chart: SpendingView["chart"] }) {
               padding={{ left: 14, right: 14 }}
               tickFormatter={chart.tick}
             />
-            {chart.showValues && (
-              <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />
-            )}
+            {chart.showValues && <ChartTooltip content={<ChartTooltipContent indicator="dot" />} />}
             {chart.series.map((s) => (
               <Area
                 key={s.key}

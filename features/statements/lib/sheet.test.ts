@@ -56,10 +56,16 @@ describe("parsing and mapping", () => {
 
 describe("derivePeriod", () => {
   test("rows all in the month before: periodEnd moves to the 1st of the statement month", () => {
-    expect(derivePeriod("2026-03", ["2026-01-28", "2026-02-25"])).toEqual({ periodStart: "2026-01-28", periodEnd: "2026-03-01" });
+    expect(derivePeriod("2026-03", ["2026-01-28", "2026-02-25"])).toEqual({
+      periodStart: "2026-01-28",
+      periodEnd: "2026-03-01",
+    });
   });
   test("periodStart is capped at 45 days before periodEnd", () => {
-    expect(derivePeriod("2026-03", ["2026-01-10", "2026-03-20"])).toEqual({ periodStart: "2026-02-03", periodEnd: "2026-03-20" });
+    expect(derivePeriod("2026-03", ["2026-01-10", "2026-03-20"])).toEqual({
+      periodStart: "2026-02-03",
+      periodEnd: "2026-03-20",
+    });
   });
   test("a txnDate after the month clamps periodEnd to the last day", () => {
     expect(derivePeriod("2026-02", ["2026-02-10", "2026-03-04"]).periodEnd).toBe("2026-02-28");
@@ -68,7 +74,9 @@ describe("derivePeriod", () => {
 
 describe("planBackfill", () => {
   const plan = planBackfill(FIXTURE, "fixture.csv");
-  const byKey = new Map(plan.statements.map((s) => [`${s.payload.statementMonth} ${s.payload.card.issuer} ${s.payload.card.last4}`, s]));
+  const byKey = new Map(
+    plan.statements.map((s) => [`${s.payload.statementMonth} ${s.payload.card.issuer} ${s.payload.card.last4}`, s]),
+  );
 
   test("groups by Statement Month + card and skips invalid rows with a reason", () => {
     expect(plan.dataRows).toBe(17);
@@ -84,7 +92,11 @@ describe("planBackfill", () => {
 
   test("rows carry mapped category, kind, foreign minor units and optional postDate", () => {
     const rows = byKey.get("2026-03 BankA 1111")!.payload.rows;
-    expect(rows[1]).toMatchObject({ description: "LANTERN BOOKS, TOA PAYOH", amount: "1204.50", postDate: "2026-02-04" });
+    expect(rows[1]).toMatchObject({
+      description: "LANTERN BOOKS, TOA PAYOH",
+      amount: "1204.50",
+      postDate: "2026-02-04",
+    });
     expect(rows[0]).not.toHaveProperty("postDate");
     expect(rows[2]).toMatchObject({ category: "Subscriptions", foreign: { currency: "USD", amountMinor: 999 } });
     expect(rows[7]).toMatchObject({ kind: "refund", category: "Fees", amount: "-25.00" });
@@ -110,7 +122,9 @@ describe("planBackfill", () => {
 
   test("source.sha256 is deterministic per file + month + card and differs between groups", () => {
     const again = planBackfill(FIXTURE, "fixture.csv");
-    expect(again.statements.map((s) => s.payload.source.sha256)).toEqual(plan.statements.map((s) => s.payload.source.sha256));
+    expect(again.statements.map((s) => s.payload.source.sha256)).toEqual(
+      plan.statements.map((s) => s.payload.source.sha256),
+    );
     expect(new Set(plan.statements.map((s) => s.payload.source.sha256)).size).toBe(plan.statements.length);
     expect(plan.statements[0].payload.source.sha256).toBe(groupSha256(plan.fileSha256, "2026-03", "BankA", "1111"));
     const edited = planBackfill(FIXTURE.replace("12.30", "12.31"));

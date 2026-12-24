@@ -20,7 +20,7 @@ export function RowMenu({ row }: { row: TransactionRow }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onClick={row.toggleExcluded}>
-          {row.excluded ? 'Include in totals' : 'Exclude from totals'}
+          {row.excluded ? "Include in totals" : "Exclude from totals"}
         </DropdownMenuItem>
         {row.flags.map((f) => (
           <DropdownMenuItem key={f.flag} onClick={f.dismiss}>

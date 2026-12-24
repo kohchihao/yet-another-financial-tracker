@@ -39,7 +39,7 @@ export function LatestRows({ latest }: { latest: SpendingView["latest"] }) {
                 </TableCell>
                 <TableCell>{row.category}</TableCell>
                 <TableCell className="text-muted-foreground">{row.card}</TableCell>
-                <TableCell className={cn('text-right tabular-nums', row.isFee && TONE.bad)}>{row.amount}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", row.isFee && TONE.bad)}>{row.amount}</TableCell>
                 <TableCell>
                   <div className="flex gap-1">
                     {row.flags.map((f) => (
@@ -57,10 +57,10 @@ export function LatestRows({ latest }: { latest: SpendingView["latest"] }) {
           <li key={row.id} className="space-y-1 py-3">
             <div className="flex items-start justify-between gap-3">
               <span className="font-medium">{row.description}</span>
-              <span className={cn('tabular-nums', row.isFee && TONE.bad)}>{row.amount}</span>
+              <span className={cn("tabular-nums", row.isFee && TONE.bad)}>{row.amount}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              {[row.date, row.category, row.card, row.foreign].filter(Boolean).join(' · ')}
+              {[row.date, row.category, row.card, row.foreign].filter(Boolean).join(" · ")}
             </p>
             {row.flags.length > 0 && (
               <div className="flex gap-1">

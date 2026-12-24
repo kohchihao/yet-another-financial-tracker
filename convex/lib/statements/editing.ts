@@ -20,7 +20,12 @@ export async function ownRows(ctx: MutationCtx, ids: Id<"spendRows">[]) {
  */
 export async function recategorise(
   ctx: MutationCtx,
-  { userId, rows, category, applyToMerchant }: {
+  {
+    userId,
+    rows,
+    category,
+    applyToMerchant,
+  }: {
     userId: Id<"users">;
     rows: Doc<"spendRows">[];
     category: Category;

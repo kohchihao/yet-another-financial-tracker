@@ -19,11 +19,42 @@ function payload(overrides: Partial<StatementInput> = {}): StatementInput {
     printedTotal: "1,642.35",
     source: { kind: "pdf", sha256: "a".repeat(64), filename: "uob-2026-12.pdf" },
     rows: [
-      { txnDate: "2026-12-07", description: "KAIZEN STUDIOS PTE LTD", amount: "148.00", kind: "purchase", category: "Shopping" },
-      { txnDate: "2026-12-03", description: "SHOPEE SINGAPORE MP", amount: "3,001.85", kind: "purchase", category: "Shopping" },
-      { txnDate: "2026-12-12", postDate: "2026-12-13", description: "GRAB* RIDES SINGAPORE", amount: "12.40", kind: "purchase", category: "Transport" },
-      { txnDate: "2026-12-04", description: "PAYMENT - THANK YOU", amount: "-1,480.00", kind: "payment", category: "Other" },
-      { txnDate: "2026-12-08", description: "UNIQLO ION · REFUND", amount: "-39.90", kind: "refund", category: "Shopping" },
+      {
+        txnDate: "2026-12-07",
+        description: "KAIZEN STUDIOS PTE LTD",
+        amount: "148.00",
+        kind: "purchase",
+        category: "Shopping",
+      },
+      {
+        txnDate: "2026-12-03",
+        description: "SHOPEE SINGAPORE MP",
+        amount: "3,001.85",
+        kind: "purchase",
+        category: "Shopping",
+      },
+      {
+        txnDate: "2026-12-12",
+        postDate: "2026-12-13",
+        description: "GRAB* RIDES SINGAPORE",
+        amount: "12.40",
+        kind: "purchase",
+        category: "Transport",
+      },
+      {
+        txnDate: "2026-12-04",
+        description: "PAYMENT - THANK YOU",
+        amount: "-1,480.00",
+        kind: "payment",
+        category: "Other",
+      },
+      {
+        txnDate: "2026-12-08",
+        description: "UNIQLO ION · REFUND",
+        amount: "-39.90",
+        kind: "refund",
+        category: "Shopping",
+      },
     ],
     ...overrides,
   };
@@ -33,7 +64,14 @@ async function setup() {
   const t = convexTest(schema, modules);
   const userId = await t.run(async (ctx) => {
     const userId = await ctx.db.insert("users", {});
-    await ctx.db.insert("cards", { userId, issuer: "UOB", product: "PPV", last4: "4821", label: "UOB PPV", sortOrder: 0 });
+    await ctx.db.insert("cards", {
+      userId,
+      issuer: "UOB",
+      product: "PPV",
+      last4: "4821",
+      label: "UOB PPV",
+      sortOrder: 0,
+    });
     return userId;
   });
   const counts = () =>
@@ -43,7 +81,10 @@ async function setup() {
     }));
   const rowsOf = (statementId: Id<"statements">) =>
     t.run((ctx) =>
-      ctx.db.query("spendRows").withIndex("by_statementId", (q) => q.eq("statementId", statementId)).collect(),
+      ctx.db
+        .query("spendRows")
+        .withIndex("by_statementId", (q) => q.eq("statementId", statementId))
+        .collect(),
     );
   const importOk = async () => {
     const result = await t.mutation(internal.statements.importStatement, { userId, payload: payload() });
@@ -112,9 +153,11 @@ test("failed checks, bad payloads and dry runs write nothing", async () => {
   expect(
     await t.mutation(internal.statements.importStatement, { userId, payload: payload({ periodEnd: "2026-12-32" }) }),
   ).toMatchObject({ ok: false, error: "invalid_payload", issues: ["periodEnd: not a date"] });
-  expect(
-    await t.mutation(internal.statements.importStatement, { userId, payload: payload(), dryRun: true }),
-  ).toEqual({ ok: true, status: "dry_run_ok", rowCount: 5 });
+  expect(await t.mutation(internal.statements.importStatement, { userId, payload: payload(), dryRun: true })).toEqual({
+    ok: true,
+    status: "dry_run_ok",
+    rowCount: 5,
+  });
   expect(await counts()).toEqual({ statements: 0, rows: 0 });
 });
 
@@ -125,7 +168,11 @@ test("a PDF import needs a filename; a sheet import doesn't", async () => {
       userId,
       payload: payload({ source: { kind: "pdf", sha256: "a".repeat(64), filename } }),
     });
-    expect(result).toMatchObject({ ok: false, error: "invalid_payload", issues: [expect.stringContaining("source.filename")] });
+    expect(result).toMatchObject({
+      ok: false,
+      error: "invalid_payload",
+      issues: [expect.stringContaining("source.filename")],
+    });
   }
   expect(await counts()).toEqual({ statements: 0, rows: 0 });
   expect(
@@ -162,7 +209,13 @@ test("replace with the same file swaps the rows and keeps the id", async () => {
   // Corrected: the refund was really 49.90, and a missed 20.00 purchase added.
   const corrected = payload({ printedTotal: "1,652.35" });
   corrected.rows[4].amount = "-49.90";
-  corrected.rows.push({ txnDate: "2026-12-14", description: "TOAST BOX · RAFFLES PLACE", amount: "20.00", kind: "purchase", category: "Dining" });
+  corrected.rows.push({
+    txnDate: "2026-12-14",
+    description: "TOAST BOX · RAFFLES PLACE",
+    amount: "20.00",
+    kind: "purchase",
+    category: "Dining",
+  });
 
   const replaced = await t.mutation(internal.statements.replaceStatement, { userId, payload: corrected });
   expect(replaced).toEqual({ ok: true, status: "replaced", statementId, rowsRemoved: 5, rowsAdded: 6 });
@@ -242,7 +295,14 @@ test("API keys without a scope read as write", async () => {
 test("listCards sorts by sortOrder; listCategories returns the fixed list and rules", async () => {
   const { t, userId } = await setup();
   await t.run(async (ctx) => {
-    await ctx.db.insert("cards", { userId, issuer: "Citi", product: "Rewards", last4: "3318", label: "Citi Rewards", sortOrder: -1 });
+    await ctx.db.insert("cards", {
+      userId,
+      issuer: "Citi",
+      product: "Rewards",
+      last4: "3318",
+      label: "Citi Rewards",
+      sortOrder: -1,
+    });
     await ctx.db.insert("merchantRules", { userId, merchantKey: "GRAB RIDES SINGAPORE", category: "Transport" });
   });
   expect(await t.query(internal.statements.listCards, { userId })).toEqual({
@@ -302,7 +362,13 @@ test("getSpending and listSpendRows honour flags, dismissals and exclusions", as
   const all = await list({});
   expect(all).toMatchObject({ ok: true, total: 5, nextCursor: null });
   if (!all.ok) return;
-  expect(all.rows.map((r) => r.txnDate)).toEqual(["2026-12-12", "2026-12-08", "2026-12-07", "2026-12-04", "2026-12-03"]);
+  expect(all.rows.map((r) => r.txnDate)).toEqual([
+    "2026-12-12",
+    "2026-12-08",
+    "2026-12-07",
+    "2026-12-04",
+    "2026-12-03",
+  ]);
   expect(all.rows.find((r) => r.id === grab._id)?.flags).toEqual([]);
   expect(all.rows.find((r) => r.id === kaizen._id)).toMatchObject({ excluded: true, flags: ["new_merchant"] });
 
@@ -312,7 +378,11 @@ test("getSpending and listSpendRows honour flags, dismissals and exclusions", as
   };
   expect(await merchants({ flaggedOnly: true })).toEqual(["SHOPEE SINGAPORE MP"]);
   expect(await merchants({ search: "grab" })).toEqual(["GRAB RIDES SINGAPORE"]);
-  expect(await merchants({ category: "Shopping" })).toEqual(["UNIQLO ION", "KAIZEN STUDIOS PTE LTD", "SHOPEE SINGAPORE MP"]);
+  expect(await merchants({ category: "Shopping" })).toEqual([
+    "UNIQLO ION",
+    "KAIZEN STUDIOS PTE LTD",
+    "SHOPEE SINGAPORE MP",
+  ]);
   expect(await list({ cursor: "3" })).toMatchObject({ total: 5, nextCursor: null, rows: [{}, {}] });
   expect(await list({ card: { issuer: "UOB", last4: "9999" } })).toMatchObject({ ok: false, error: "unknown_card" });
   expect(await list({ month: "2026-11" })).toMatchObject({ total: 0, rows: [] });

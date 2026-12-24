@@ -11,9 +11,7 @@ type Transaction = FunctionReturnType<typeof internal.mcp.listTransactions>[numb
 /** What the tools need, bound to the key's user by the HTTP action (convex/http.ts). */
 export type TrackerBackend = {
   canWrite: boolean;
-  addPurchase(
-    args: Omit<FunctionArgs<typeof internal.mcp.addPurchase>, "userId">
-  ): Promise<Transaction>;
+  addPurchase(args: Omit<FunctionArgs<typeof internal.mcp.addPurchase>, "userId">): Promise<Transaction>;
   listTransactions(sinceDate?: string): Promise<Transaction[]>;
   getPortfolioSummary(): Promise<PortfolioSummary>;
   /** Live CSPX.L price in USD. */
@@ -25,18 +23,32 @@ const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
 function summarise(transactions: Transaction[]) {
   const buys = transactions.filter((t) => t.type === "BUY");
   const sells = transactions.filter((t) => t.type === "SELL");
-  const sum = (rows: Transaction[], pick: (t: Transaction) => number) =>
-    rows.reduce((acc, t) => acc + pick(t), 0);
+  const sum = (rows: Transaction[], pick: (t: Transaction) => number) => rows.reduce((acc, t) => acc + pick(t), 0);
   return {
     count: transactions.length,
     buyCount: buys.length,
     sellCount: sells.length,
-    unitsBought: round(sum(buys, (t) => t.units), 4),
-    unitsSold: round(sum(sells, (t) => t.units), 4),
+    unitsBought: round(
+      sum(buys, (t) => t.units),
+      4,
+    ),
+    unitsSold: round(
+      sum(sells, (t) => t.units),
+      4,
+    ),
     netUnits: round(sum(buys, (t) => t.units) - sum(sells, (t) => t.units), 4),
-    totalBuyCapitalOutputUSD: round(sum(buys, (t) => t.totalCapitalOutputUSD), 2),
-    totalSellProceedsUSD: round(sum(sells, (t) => t.investedCapitalUSD), 2),
-    totalFeesUSD: round(sum(transactions, (t) => t.transactionCostUSD), 2),
+    totalBuyCapitalOutputUSD: round(
+      sum(buys, (t) => t.totalCapitalOutputUSD),
+      2,
+    ),
+    totalSellProceedsUSD: round(
+      sum(sells, (t) => t.investedCapitalUSD),
+      2,
+    ),
+    totalFeesUSD: round(
+      sum(transactions, (t) => t.transactionCostUSD),
+      2,
+    ),
   };
 }
 
@@ -52,17 +64,13 @@ export function jsonResult(data: Record<string, unknown>) {
 
 /** Refusal for write tools called with a read-only key. */
 export function readOnlyResult(action: string) {
-  return errorResult(
-    new ConvexError(`This API key is read-only. Create a write key under AI access to ${action}.`)
-  );
+  return errorResult(new ConvexError(`This API key is read-only. Create a write key under AI access to ${action}.`));
 }
 
 /** Converts Convex errors into an MCP tool error the model can read and act on. */
 export function errorResult(error: unknown) {
   const message =
-    error instanceof ConvexError
-      ? String(error.data)
-      : "Something went wrong talking to the tracker backend.";
+    error instanceof ConvexError ? String(error.data) : "Something went wrong talking to the tracker backend.";
   if (!(error instanceof ConvexError)) console.error("[mcp] tool error", error);
   return {
     isError: true,
@@ -87,20 +95,13 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       inputSchema: z.object({
         date: isoDate,
         priceUSD: z.number().positive().describe("Price per unit in USD."),
-        units: z
-          .number()
-          .positive()
-          .describe("Units bought. Fractional units allowed (rounded to 4dp)."),
-        transactionCostUSD: z
-          .number()
-          .min(0)
-          .describe("Broker fee for this trade in USD (0 if none)."),
+        units: z.number().positive().describe("Units bought. Fractional units allowed (rounded to 4dp)."),
+        transactionCostUSD: z.number().min(0).describe("Broker fee for this trade in USD (0 if none)."),
         allowDuplicate: z
           .boolean()
           .optional()
           .describe(
-            "Set true only to intentionally record a second identical purchase " +
-              "within a minute of the first."
+            "Set true only to intentionally record a second identical purchase " + "within a minute of the first.",
           ),
       }),
       annotations: {
@@ -118,7 +119,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       } catch (error) {
         return errorResult(error);
       }
-    }
+    },
   );
 
   server.registerTool(
@@ -126,8 +127,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
     {
       title: "List all transactions",
       description:
-        "Load every recorded CSPX transaction — BUYs and SELLs — latest first, " +
-        "with a summary of totals.",
+        "Load every recorded CSPX transaction — BUYs and SELLs — latest first, " + "with a summary of totals.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
@@ -137,7 +137,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       } catch (error) {
         return errorResult(error);
       }
-    }
+    },
   );
 
   server.registerTool(
@@ -155,9 +155,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
           .number()
           .positive()
           .optional()
-          .describe(
-            "Price per unit to value the position at. Omit to use the live price."
-          ),
+          .describe("Price per unit to value the position at. Omit to use the live price."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -183,9 +181,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
               holdings,
               price: null,
               performance: null,
-              note:
-                "Live price unavailable. Call again with priceUSD to get " +
-                "market value and returns.",
+              note: "Live price unavailable. Call again with priceUSD to get " + "market value and returns.",
             });
           }
         }
@@ -211,7 +207,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       } catch (error) {
         return errorResult(error);
       }
-    }
+    },
   );
 
   server.registerTool(
@@ -223,13 +219,7 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
         "(default 6, counted back from today in Singapore time), latest first, " +
         "with a summary of totals for that window.",
       inputSchema: z.object({
-        months: z
-          .number()
-          .int()
-          .min(1)
-          .max(120)
-          .optional()
-          .describe("How many months back to include. Defaults to 6."),
+        months: z.number().int().min(1).max(120).optional().describe("How many months back to include. Defaults to 6."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -246,6 +236,6 @@ export function registerTrackerTools(server: McpServer, backend: TrackerBackend)
       } catch (error) {
         return errorResult(error);
       }
-    }
+    },
   );
 }

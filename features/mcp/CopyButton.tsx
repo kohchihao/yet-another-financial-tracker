@@ -15,13 +15,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="icon-sm"
-      aria-label={label}
-      onClick={() => void copy()}
-    >
+    <Button type="button" variant="outline" size="icon-sm" aria-label={label} onClick={() => void copy()}>
       {copied ? <Check /> : <Copy />}
     </Button>
   );

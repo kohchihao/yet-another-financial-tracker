@@ -1,13 +1,10 @@
-'use client';
+"use client";
 
-import { Button } from '@/components/ui/button';
-import {
-  useOauth,
-  useSignInWithGithub,
-} from '@convex-dev/auth/methods/github/react';
-import { useState } from 'react';
-import { api } from '@/convex/_generated/api';
-import { githubFlowMessage } from '@/features/auth/lib/githubSignInError';
+import { Button } from "@/components/ui/button";
+import { useOauth, useSignInWithGithub } from "@convex-dev/auth/methods/github/react";
+import { useState } from "react";
+import { api } from "@/convex/_generated/api";
+import { githubFlowMessage } from "@/features/auth/lib/githubSignInError";
 
 export function SignInButton() {
   const { signIn } = useSignInWithGithub(api.auth);
@@ -18,9 +15,7 @@ export function SignInButton() {
     <div className="grid gap-3">
       {flowError !== null && (
         <p role="alert">
-          <strong>
-            {githubFlowMessage(flowError)}
-          </strong>
+          <strong>{githubFlowMessage(flowError)}</strong>
         </p>
       )}
       {githubError !== null && (
@@ -34,16 +29,11 @@ export function SignInButton() {
         onClick={async () => {
           setGithubError(null);
           const result = await signIn();
-          if (result.status === 'redirect') return;
+          if (result.status === "redirect") return;
           switch (result.userError.error) {
-            case 'OTHER_ERROR':
-              console.error(
-                'GitHub sign-in failed to start:',
-                result.userError.cause,
-              );
-              setGithubError(
-                "Couldn't start GitHub sign-in. Please try again.",
-              );
+            case "OTHER_ERROR":
+              console.error("GitHub sign-in failed to start:", result.userError.cause);
+              setGithubError("Couldn't start GitHub sign-in. Please try again.");
               return;
             default:
               result.userError.error satisfies never;

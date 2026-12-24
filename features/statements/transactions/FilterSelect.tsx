@@ -6,7 +6,7 @@ export function FilterSelect<T extends string>({
   value,
   options,
   onChange,
-  active = value !== '',
+  active = value !== "",
   className,
 }: {
   label: string;
@@ -23,8 +23,8 @@ export function FilterSelect<T extends string>({
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
       className={cn(
-        'h-8 shrink-0 rounded-md border bg-transparent px-2 text-sm text-foreground max-md:h-9 max-md:rounded-full max-md:px-3',
-        active && 'max-md:border-foreground max-md:bg-foreground max-md:text-background',
+        "h-8 shrink-0 rounded-md border bg-transparent px-2 text-sm text-foreground max-md:h-9 max-md:rounded-full max-md:px-3",
+        active && "max-md:border-foreground max-md:bg-foreground max-md:text-background",
         className,
       )}
     >

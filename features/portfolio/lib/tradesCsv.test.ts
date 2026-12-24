@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
 import { exportToCsv, generateTemplate, parseCsv } from "./tradesCsv";
 
-const HEADER =
-  "Date,Type,Price (USD),Units,Transaction Cost (USD),Invested Capital (USD),Total Capital Output (USD)";
+const HEADER = "Date,Type,Price (USD),Units,Transaction Cost (USD),Invested Capital (USD),Total Capital Output (USD)";
 
 test("exports trades with \\n line ends and no trailing newline", () => {
   const trade = {
@@ -22,9 +21,7 @@ test("exports trades with \\n line ends and no trailing newline", () => {
 test("reads back an export, ignoring the derived columns, blank lines and CRLF", () => {
   const { valid, errors } = parseCsv(`${HEADER}\r\n2026-01-15,BUY,600.25,10.5,0,0,0\r\n\r\n`);
   expect(errors).toEqual([]);
-  expect(valid).toEqual([
-    { type: "BUY", date: "2026-01-15", priceUSD: 600.25, units: 10.5, transactionCostUSD: 0 },
-  ]);
+  expect(valid).toEqual([{ type: "BUY", date: "2026-01-15", priceUSD: 600.25, units: 10.5, transactionCostUSD: 0 }]);
 });
 
 test("rejects an empty file and wrong headers", () => {

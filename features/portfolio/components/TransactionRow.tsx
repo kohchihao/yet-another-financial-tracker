@@ -28,12 +28,11 @@ export function TransactionRow({ trade }: { trade: Doc<"transactions"> }) {
         <TableCell className="hidden sm:table-cell text-sm tabular-nums text-right">
           {mask.usd(formatUSD(trade.transactionCostUSD))}
         </TableCell>
-        <TableCell className="text-sm tabular-nums text-right">{mask.usd(formatUSD(trade.totalCapitalOutputUSD))}</TableCell>
+        <TableCell className="text-sm tabular-nums text-right">
+          {mask.usd(formatUSD(trade.totalCapitalOutputUSD))}
+        </TableCell>
         <TableCell className="text-center">
-          <Badge
-            variant={trade.type === "BUY" ? "default" : "destructive"}
-            className="text-xs"
-          >
+          <Badge variant={trade.type === "BUY" ? "default" : "destructive"} className="text-xs">
             {trade.type}
           </Badge>
         </TableCell>
