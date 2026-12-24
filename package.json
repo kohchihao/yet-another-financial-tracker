@@ -9,7 +9,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "check": "run-p --print-label typecheck lint test",
     "check:images": "bash scripts/check-image-size.sh",
     "docs:mcp": "UPDATE_MCP_DOCS=1 vitest run convex/mcp.test.ts -t docs/mcp-tools.md",
     "deploy:convex": "convex deploy"
