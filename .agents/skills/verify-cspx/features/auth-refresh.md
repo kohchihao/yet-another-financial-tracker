@@ -5,7 +5,7 @@
 - `POST http://localhost:3000/auth/refresh` with no `__convexAuthRefreshToken` cookie returns 401.
 - The body is exactly `{"tokens":null}`.
 
-`app/auth/refresh/route.ts` mounts `auth.refreshHandler` from `@convex-dev/auth/ssr`. In `@convex-dev/auth` 2.0.0 that handler replies 401 with `{ tokens: null }` when the refresh cookie is missing. A POST whose `Origin` is missing or does not match `Host` is refused earlier, with 403 and the same JSON, and that is not this check.
+`app/auth/refresh/route.ts` mounts `auth.refreshHandler` from `@convex-dev/auth/ssr`. In `@convex-dev/auth` 2.1.0 that handler replies 401 with `{ tokens: null }` when the refresh cookie is missing. A POST whose `Origin` is missing or does not match `Host` is refused earlier, with 403 and the same JSON, and that is not this check.
 
 ## How to get to it (user POV)
 
