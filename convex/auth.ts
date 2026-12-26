@@ -1,7 +1,9 @@
 import { components, internal } from "./_generated/api";
 import { setupConvexAuth } from "@convex-dev/auth/server";
 import { setupGithub } from "@convex-dev/auth/methods/github/server";
+import { setupUsernamePasskey } from "@convex-dev/auth/methods/username-passkey/server";
 import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server";
+import { PASSKEY_ORIGIN, PASSKEY_RP_ID } from "./lib/passkeys";
 
 const auth = setupConvexAuth({
   component: components.auth,
@@ -26,4 +28,21 @@ export const { signInWithUsernamePassword } = setupUsernamePassword(auth, {
 }).attachUserCallbacks({
   createUser: internal.users.createTestUser,
   onSignIn: internal.users.onTestSignIn,
+});
+
+// Passkeys only sign in the existing owner. createPasskeyUser refuses sign-up;
+// passkeys are added by a signed-in user in convex/passkeys.ts.
+export const {
+  startAutofillSignInWithUsernamePasskey,
+  finishSignInWithUsernamePasskey,
+  finishSignUpWithUsernamePasskey,
+} = setupUsernamePasskey(auth, {
+  component: components.authPasskey,
+  usernameComponent: components.authUsername,
+  rpId: PASSKEY_RP_ID,
+  rpName: "CSPX Tracker",
+  origin: PASSKEY_ORIGIN,
+}).attachUserCallbacks({
+  createUser: internal.users.createPasskeyUser,
+  onSignIn: internal.users.onPasskeySignIn,
 });

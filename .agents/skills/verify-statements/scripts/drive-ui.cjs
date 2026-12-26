@@ -8,9 +8,11 @@
  *   node drive-ui.cjs spending [dir]  Settings > Cards in the UI, statements over MCP, Spending page
  *   node drive-ui.cjs transactions [dir]  statements over MCP, then every Transactions page control
  *   node drive-ui.cjs portfolio [dir]  every CSPX dashboard control: add, sell, delete, CSV, price override
+ *   node drive-ui.cjs passkeys [dir]  Settings > Passkeys and passkey sign-in, with Chrome's simulated authenticator
  *   node drive-ui.cjs all [dir]    keys, portfolio, spending, transactions and both MCP drives in one run
  *
- * spending and transactions first empty the statement tables, portfolio the trades, keys the API keys. Run through
+ * spending and transactions first empty the statement tables, portfolio the trades, keys the API keys, passkeys the
+ * passkeys. Run through
  * drive.sh, which refuses anything but a local anonymous deployment.
  *
  * Signs in through the app's own /auth/signin proxy, the same call the
@@ -1002,6 +1004,226 @@ async function portfolio({ page, phone }) {
   for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "light"));
 }
 
+// --- passkeys: add, sign in again, sign in, refuse and remove, with Chrome's simulated authenticator ---
+
+const PASSKEYS_URL = `${origin}/dashboard/settings/passkeys`;
+const TEST_EMAIL = `${username}@localhost`;
+
+const convexCli = (...args) => exec("npx", ["convex", ...args]);
+
+/** Moves every session's sign-in time, which is what the 10-minute limit reads. */
+async function setSessionAge(minutes) {
+  const { stdout } = await convexCli("data", "sessions", "--component", "auth", "--format", "jsonLines", "--limit", "1000");
+  const createdAt = Date.now() - minutes * 60_000;
+  const rows = stdout.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line));
+  const file = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "verify-")), "sessions.json");
+  fs.writeFileSync(file, JSON.stringify(rows.map((row) => ({ ...row, _creationTime: createdAt }))));
+  await convexCli("import", "--component", "auth", "--table", "sessions", "--format", "jsonArray", "--replace", "--yes", file);
+}
+
+/** An empty platform authenticator, like Touch ID. `set` changes how it answers prompts. */
+async function simulatedAuthenticator(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  return {
+    answers: (enabled) => cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled }),
+    verifies: (isUserVerified) => cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified }),
+    count: async () => (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials.length,
+  };
+}
+
+/** GitHub without GitHub: its page sends the browser straight back, and the test user's session answers for it. */
+async function fakeGithub(page) {
+  await page.route("https://github.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: `<script>location.replace("${PASSKEYS_URL}?convexAuthCode=fake")</script>` }),
+  );
+  await page.route("**/auth/signin?**", (route) => {
+    const body = route.request().postDataJSON();
+    if (!body.path.includes("completeSignInWithGithub")) return route.continue();
+    return route.continue({
+      postData: JSON.stringify({ ...body, path: "auth:signInWithUsernamePassword", args: [{ username, password }] }),
+    });
+  });
+}
+
+/** From the Passkeys page, because the dashboard shows an error over the menu when the live price can't load. */
+async function signOut(page) {
+  await page.goto(PASSKEYS_URL, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Verify Statements/ }).click();
+  await page.getByRole("menuitem", { name: /sign out|log out/i }).click();
+  await page.waitForURL(`${origin}/sign-in`);
+}
+
+async function passkeys({ page, phone }) {
+  const pages = [[page, 1280], [phone, 390]];
+  const both = (name, ready) =>
+    Promise.all(
+      pages.map(async ([p, width]) => {
+        await p.goto(PASSKEYS_URL, { waitUntil: "networkidle" });
+        await ready(p);
+        await shot(p, `${name}-${width}.png`, false);
+      }),
+    );
+  const authenticator = await simulatedAuthenticator(page);
+  const dialog = page.getByRole("dialog");
+  const addPasskey = page.getByRole("button", { name: "Add passkey" });
+  const again = dialog.getByText("Sign in again to continue");
+  const passkeyButton = page.getByRole("button", { name: "Sign in with a passkey" });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await setSessionAge(0);
+
+  // 1. Empty, then a name, a cancelled prompt and a passkey.
+  await both("k01-empty", (p) => p.getByText("No passkeys yet").waitFor());
+  await addPasskey.click();
+  await dialog.getByLabel("Name").fill("MacBook");
+  await shot(page, "k02-name-1280.png", false);
+  await phone.getByRole("button", { name: "Add passkey" }).click();
+  await phone.getByRole("dialog").getByLabel("Name").waitFor();
+  await shot(phone, "k02-name-390.png", false);
+  await authenticator.answers(false);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByText("Waiting for your browser…").waitFor();
+  await shot(page, "k03-waiting-1280.png", false);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByText("Not added. The prompt closed or timed out.").waitFor();
+  check("a cancelled prompt adds nothing", (await authenticator.count()) === 0);
+  await shot(page, "k04-cancelled-1280.png", false);
+  await authenticator.answers(true);
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await page.getByText("MacBook added. You can use it the next time you sign in.").waitFor();
+  await dialog.waitFor({ state: "hidden" });
+  check("a user with no passkey adds a first one", (await authenticator.count()) === 1);
+  await shot(page, "k05-added-1280.png", false);
+
+  // 2. One passkey per device.
+  await addPasskey.click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByText("This device already has a passkey for this account.").waitFor();
+  check("a second passkey on one device is refused", (await authenticator.count()) === 1);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+
+  // 3. After 10 minutes, adding and removing need a new sign-in: with the passkey, then with GitHub.
+  await setSessionAge(11);
+  await page.getByRole("button", { name: "Remove MacBook" }).click();
+  await page.getByRole("alertdialog").getByText("Remove MacBook?").waitFor();
+  await shot(page, "k06-remove-1280.png", false);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await again.waitFor();
+  check("removing with an old sign-in asks to sign in again", true);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await addPasskey.click();
+  await again.waitFor();
+  await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+  await shot(page, "k07-sign-in-again-1280.png", false);
+  await Promise.all([page.waitForEvent("load"), passkeyButton.click()]);
+  await addPasskey.click();
+  await dialog.getByLabel("Name").waitFor();
+  check("signing in again with the passkey unlocks adding", page.url() === PASSKEYS_URL);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await setSessionAge(11);
+  await dialog.waitFor({ state: "hidden" });
+  await addPasskey.click();
+  await again.waitFor();
+  await fakeGithub(page);
+  const signedIn = page.waitForResponse((response) => response.url().includes("/auth/signin"));
+  await dialog.getByRole("button", { name: "Sign in with GitHub" }).click();
+  await page.waitForURL(`${PASSKEYS_URL}?convexAuthCode=fake`);
+  await signedIn;
+  await page.waitForURL(PASSKEYS_URL);
+  await page.getByText("MacBook", { exact: true }).waitFor();
+  await addPasskey.click();
+  await dialog.getByLabel("Name").waitFor();
+  check("signing in again with GitHub returns here and unlocks adding", page.url() === PASSKEYS_URL);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+
+  // 4. Dark mode and the mobile menu.
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "dark"));
+  await both("k08-dark", (p) => p.getByText("MacBook", { exact: true }).waitFor());
+  for (const [p] of pages) await p.evaluate(() => localStorage.setItem("theme", "light"));
+  await both("k09-list", (p) => p.getByText("MacBook", { exact: true }).waitFor());
+  await phone.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await phone.locator('[data-mobile="true"]').getByText("Passkeys", { exact: true }).waitFor();
+  await shot(phone, "k10-mobile-menu-390.png", false);
+
+  // 5. Sign in with the passkey: a failed check, then a good one that lasts a reload.
+  await signOut(page);
+  await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
+  await passkeyButton.and(page.locator(":enabled")).waitFor();
+  await shot(page, "k11-sign-in-1280.png", false);
+  const guest = await (await page.context().browser().newContext({ viewport: MOBILE, isMobile: true })).newPage();
+  await guest.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
+  await guest.getByRole("button", { name: "Sign in with a passkey" }).and(guest.locator(":enabled")).waitFor();
+  await shot(guest, "k11-sign-in-390.png", false);
+  await authenticator.verifies(false);
+  await passkeyButton.click();
+  await page.getByText("Not signed in. The prompt closed or timed out.").waitFor();
+  check("a failed fingerprint leaves GitHub usable", await page.getByRole("button", { name: "Sign in with GitHub" }).isEnabled());
+  await authenticator.verifies(true);
+  await passkeyButton.click();
+  await page.waitForURL(`${origin}/dashboard`);
+  await page.reload({ waitUntil: "networkidle" });
+  check("a passkey signs in without a username, and the session survives a reload", page.url() === `${origin}/dashboard`);
+
+  // 6. The allowed account changes: its old passkeys stop working.
+  await signOut(page);
+  await convexCli("env", "set", "ALLOWED_GITHUB_LOGIN", "someone-else@localhost");
+  await passkeyButton.click();
+  await page.getByText("Unauthorized: this application is private.").waitFor();
+  check("a passkey of an account that is no longer allowed is refused", page.url() === `${origin}/sign-in`);
+  await convexCli("env", "set", "ALLOWED_GITHUB_LOGIN", TEST_EMAIL);
+
+  // 7. Remove the only passkey, then try it.
+  await passkeyButton.click();
+  await page.waitForURL(`${origin}/dashboard`);
+  await page.goto(PASSKEYS_URL, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Remove MacBook" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await page.getByText("No passkeys yet").waitFor();
+  await signOut(page);
+  await passkeyButton.click();
+  await page.getByText("That passkey was removed from this account. Sign in with GitHub instead.").waitFor();
+  check("a removed passkey can't sign in", page.url() === `${origin}/sign-in`);
+  await shot(page, "k12-removed-passkey-1280.png", false);
+
+  // 8. Any other address: no passkey button, and Settings says where to go.
+  await convexCli("env", "set", "PASSKEY_ORIGIN", "https://passkeys.example");
+  await passkeyButton.waitFor({ state: "hidden" });
+  check("another address offers GitHub only", await page.getByRole("button", { name: "Sign in with GitHub" }).isVisible());
+  await phone.goto(PASSKEYS_URL, { waitUntil: "networkidle" });
+  await phone.getByText("Passkeys can only be added at https://passkeys.example.").waitFor();
+  check("another address can't add a passkey", await phone.getByRole("button", { name: "Add passkey" }).isDisabled());
+  const unexpected = errors.filter((message) => !message.includes("prices:fetchCspxPrice"));
+  check("no page errors", unexpected.length === 0, unexpected);
+}
+
+/** Runs the passkeys drive with the test user as the allowed account, then puts the settings back. */
+async function passkeysDrive(pair) {
+  await empty(["passkeys", "handles", "challenges"], "authPasskey");
+  const { stdout } = await convexCli("env", "get", "ALLOWED_GITHUB_LOGIN");
+  try {
+    await convexCli("env", "set", "ALLOWED_GITHUB_LOGIN", TEST_EMAIL);
+    await passkeys(pair);
+  } finally {
+    await convexCli("env", "set", "ALLOWED_GITHUB_LOGIN", stdout.trim());
+    await convexCli("env", "remove", "PASSKEY_ORIGIN");
+  }
+}
+
 async function refused(browser) {
   const page = await (await browser.newContext({ viewport: DESKTOP })).newPage();
   await page.goto(`${origin}/sign-in`, { waitUntil: "networkidle" });
@@ -1025,11 +1247,11 @@ async function refused(browser) {
 }
 
 /** Empties tables on the local deployment. drive.sh has checked that it is the anonymous one. */
-async function empty(tables) {
+async function empty(tables, component) {
   const file = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "verify-")), "empty.json");
   fs.writeFileSync(file, "[]");
   await Promise.all(
-    tables.map((table) => exec("npx", ["convex", "import", "--table", table, "--format", "jsonArray", "--replace", "--yes", file])),
+    tables.map((table) => exec("npx", ["convex", "import", "--table", table, "--format", "jsonArray", "--replace", "--yes", ...(component ? ["--component", component] : []), file])),
   );
   console.log(`emptied ${tables.join(", ")} on the local deployment`);
 }
@@ -1041,6 +1263,7 @@ const DRIVES = {
   spending: async (pair) => (await empty(STATEMENT_TABLES), spending(pair)),
   transactions: async (pair) => (await empty(STATEMENT_TABLES), transactions(pair)),
   portfolio: async (pair) => (await empty(TRADE_TABLES), portfolio(pair)),
+  passkeys: passkeysDrive,
 };
 
 /** Every drive. Trades and statements use separate tables, so they run side by side. */
@@ -1074,7 +1297,7 @@ async function mcp(script, page) {
     if (mode === "signed-in") await signedIn(browser);
     else if (mode === "refused") await refused(browser);
     else if (mode === "all") await all(browser);
-    else if (mode in DRIVES) await DRIVES[mode](await signedInPair(browser, "trades"));
+    else if (mode in DRIVES) await DRIVES[mode](await signedInPair(browser, mode === "passkeys" ? "passkeys" : "trades"));
     else throw new Error(`usage: drive-ui.cjs signed-in|refused|all|${Object.keys(DRIVES).join("|")} [outDir]`);
   } finally {
     await saveSessions();

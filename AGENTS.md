@@ -30,7 +30,7 @@ npm run deploy:convex  # Push convex/ to production
 
 ## What this is
 
-CSPX Tracker is a personal portfolio and credit card spending tracker. It is a single-user app gated by GitHub OAuth with an email allowlist.
+CSPX Tracker is a personal portfolio and credit card spending tracker. It is a single-user app gated by GitHub OAuth with an email allowlist, with passkeys as a second way in.
 
 Stack: Next.js 16 (App Router), Convex backend, shadcn/ui, Tailwind CSS 4.
 
@@ -42,7 +42,7 @@ features/       the web app, one folder per feature
   portfolio/    CSPX trades, price and returns (/dashboard)
   statements/   credit card statements: spending/, transactions/, cards/ (one folder per page)
   mcp/          AI access dialog, and the MCP tools in lib/
-  auth/         sign-in, and the session in server/
+  auth/         sign-in, passkeys/, and the session in server/
   shell/        sidebar, page title, providers
   privacy/      the eye button that hides figures
 components/     shared by features: ui/ is shadcn, plus FormField
@@ -91,6 +91,7 @@ ESLint enforces the first three.
 | What counts as spending | `features/statements/lib/spending.ts` |
 | Filters and sorting on the Transactions page | `convex/lib/statements/transactionFilters.ts`, `features/statements/transactions/useTransactionFilters.ts` |
 | An MCP tool or the `process_statements` prompt | `features/mcp/lib/server.ts` (trades), `features/mcp/lib/statements.ts`, then `npm run docs:mcp` |
+| When adding or removing a passkey needs a new sign-in | `convex/passkeys.ts`, `convex/lib/passkeys.ts` |
 | Sidebar links and page titles | `features/shell/navItems.ts` |
 | What hidden figures look like | `features/privacy/lib/mask.ts` |
 | Tables and indexes | `convex/schema.ts` |
@@ -107,6 +108,14 @@ ESLint enforces the first three.
 GitHub OAuth runs through `@convex-dev/auth` v2. `convex/auth.ts` wires `setupGithub`, and `convex/convex.config.ts` mounts the auth and GitHub components. Access is restricted to one account. `onSignIn` in `convex/users.ts` accepts only a verified GitHub email equal to `ALLOWED_GITHUB_LOGIN`. Sessions last 5 days. `proxy.ts` redirects unauthenticated visitors from `/dashboard` to `/sign-in`.
 
 Convex functions get the signed-in user from `requireUser` (or `requireUserInAction`) in `convex/lib/session.ts`.
+
+Passkeys (`convex/passkeys.ts`) sign in the existing owner and never create a user.
+
+- `onPasskeySignIn` checks the stored email against `ALLOWED_GITHUB_LOGIN` at every sign-in.
+- Adding or removing one needs a session less than 10 minutes old.
+- `PASSKEY_RP_ID` and `PASSKEY_ORIGIN` set the one address where passkeys work. Without them it is `http://localhost:3000`. On any other address the button is hidden. Changing `PASSKEY_RP_ID` makes every existing passkey stop working.
+- Convex Auth can't add a first passkey to a GitHub user, so `convex/passkeys.ts` calls the passkey component directly. `@convex-dev/auth` is pinned to an exact version for this. Run the `passkeys` drive after an upgrade.
+- After a sign-in while already signed in, the Convex connection keeps the old session until the page reloads.
 
 A test-only username and password sign-in (`signInWithUsernamePassword`, no sign-up) exists for local verification. Convex refuses it unless the deployment env var `TEST_SIGNIN_ENABLED` is `"1"`, which only `.agents/skills/verify-statements/scripts/launch.sh` sets on a local anonymous deployment. It admits only the seeded `verify-statements` user. Never set `TEST_SIGNIN_ENABLED` on a cloud deployment.
 
@@ -130,4 +139,4 @@ claude mcp add --transport http cspx-tracker https://<host>/api/mcp --header "Au
 ## Verify a change in the real app
 
 - `.agents/skills/verify-cspx/` proves signed-out redirects, GitHub OAuth handoff, `POST /auth/refresh`, and `/api/mcp` key checks against a local anonymous Convex backend.
-- `.agents/skills/verify-statements/` proves signed-in pages, the sidebar, mobile sheet, the CSPX dashboard, spending and transactions pages, cards settings, and MCP SDK flows using the local test sign-in flag. For a refactor, `drive.sh all` before and after, then `drive.sh compare`, shows whether any page, CSV or MCP result changed.
+- `.agents/skills/verify-statements/` proves signed-in pages, the sidebar, mobile sheet, the CSPX dashboard, spending and transactions pages, cards settings, passkeys (`drive.sh passkeys`), and MCP SDK flows using the local test sign-in flag. For a refactor, `drive.sh all` before and after, then `drive.sh compare`, shows whether any page, CSV or MCP result changed.

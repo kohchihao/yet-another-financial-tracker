@@ -42,6 +42,29 @@ export const onSignIn = internalMutation({
   },
 });
 
+const vPasskeyMethod = v.object({ name: v.literal("usernamePasskey"), profile: v.object({}) });
+
+export const createPasskeyUser = internalMutation({
+  args: { method: vPasskeyMethod },
+  returns: v.id("users"),
+  handler: async () => {
+    throw new ConvexError(PRIVATE_APP_MESSAGE);
+  },
+});
+
+/** Re-checks the allowlist, so changing ALLOWED_GITHUB_LOGIN also locks out old passkeys. */
+export const onPasskeySignIn = internalMutation({
+  args: { method: vPasskeyMethod, userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { userId }) => {
+    const user = await ctx.db.get("users", userId);
+    if (!user?.email || user.email !== env.ALLOWED_GITHUB_LOGIN) {
+      throw new ConvexError(PRIVATE_APP_MESSAGE);
+    }
+    return null;
+  },
+});
+
 const vTestMethod = v.object({
   name: v.literal("usernamePassword"),
   profile: v.object({}),
