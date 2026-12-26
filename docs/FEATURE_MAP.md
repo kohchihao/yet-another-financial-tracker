@@ -10,7 +10,7 @@ The files behind each feature. For the folder layout, rules and words, read `AGE
 | [Cards](#cards) | `/dashboard/settings/cards` | `features/statements/cards/` |
 | [MCP server and API keys](#mcp-server-and-api-keys) | `/api/mcp` | `features/mcp/` |
 | [Sign-in](#sign-in) | `/sign-in`, `/auth/*` | `features/auth/`, `proxy.ts` |
-| [Passkeys](#passkeys) | `/sign-in` | `features/auth/passkeys/` |
+| [Passkeys](#passkeys) | `/dashboard/settings/passkeys`, `/sign-in` | `features/auth/passkeys/` |
 | [Shell and privacy](#shell-and-privacy) | every signed-in page | `features/shell/`, `features/privacy/` |
 | [Scripts](#scripts) | command line | `scripts/` |
 
@@ -90,6 +90,8 @@ GitHub OAuth for one allowed account, with 5-day sessions in httpOnly cookies.
 
 Signing in with a fingerprint, face or screen lock, next to GitHub. The owner adds, names and removes passkeys in Settings.
 
+- **Page:** `app/(main)/dashboard/settings/passkeys/page.tsx`, `features/auth/passkeys/PasskeysSettings.tsx`, with `features/auth/passkeys/usePasskeysViewModel.ts`
+- **Dialogs:** `features/auth/passkeys/AddPasskeyDialog.tsx`, `features/auth/passkeys/SignInAgainDialog.tsx`, `features/auth/passkeys/RemovePasskeyDialog.tsx`
 - **Sign-in button:** `features/auth/passkeys/PasskeySignInButton.tsx`, with `features/auth/passkeys/usePasskeySignIn.ts`
 - **Hooks:** `features/auth/passkeys/usePasskeySupport.ts` (whether this address and browser can use passkeys)
 - **Lib:** `features/auth/lib/passkeyMessages.ts`
