@@ -40,6 +40,13 @@ export function addPasskeyMessage(code: string): string {
   }
 }
 
+/**
+ * The name without invisible characters, which a paste can bring along. The server refuses them,
+ * but only after the device has made the passkey.
+ */
+export const cleanPasskeyName = (name: string) =>
+  name.replace(/[\p{Cc}\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu, "").trim();
+
 /** A first guess at the passkey's name, which the owner can change. */
 export function deviceName(userAgent: string): string {
   const names: [RegExp, string][] = [

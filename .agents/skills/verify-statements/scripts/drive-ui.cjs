@@ -1086,7 +1086,7 @@ async function passkeys({ page, phone }) {
   // 1. Empty, then a name, a cancelled prompt and a passkey.
   await both("k01-empty", (p) => p.getByText("No passkeys yet").waitFor());
   await addPasskey.click();
-  await dialog.getByLabel("Name").fill("MacBook");
+  await dialog.getByLabel("Name").fill("Mac\u200bBook");
   await shot(page, "k02-name-1280.png", false);
   await phone.getByRole("button", { name: "Add passkey" }).click();
   await phone.getByRole("dialog").getByLabel("Name").waitFor();
@@ -1223,7 +1223,11 @@ async function passkeys({ page, phone }) {
   await page.waitForURL(`${origin}/dashboard`);
   await page.goto(PASSKEYS_URL, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Remove MacBook" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await page.context().setOffline(true);
+  await removeDialog.getByRole("button", { name: "Remove" }).click();
+  await page.waitForTimeout(500);
+  check("a removal on its way can't be cancelled", await removeDialog.getByRole("button", { name: "Cancel" }).isDisabled());
+  await page.context().setOffline(false);
   await page.getByText("No passkeys yet").waitFor();
   await signOut(page);
   await passkeyButton.click();
@@ -1232,7 +1236,7 @@ async function passkeys({ page, phone }) {
   await shot(page, "k12-removed-passkey-1280.png", false);
 
   // 8. Any other address: no passkey button, and Settings says where to go.
-  await convexCli("env", "set", "PASSKEY_ORIGIN", "https://passkeys.example");
+  await convexCli("env", "set", "PASSKEY_ORIGIN", "https://passkeys.example/");
   await passkeyButton.waitFor({ state: "hidden" });
   check("another address offers GitHub only", await page.getByRole("button", { name: "Sign in with GitHub" }).isVisible());
   await phone.goto(PASSKEYS_URL, { waitUntil: "networkidle" });

@@ -1,7 +1,13 @@
 import { ConvexError } from "convex/values";
 import { expect, test, vi } from "vitest";
 import { PRIVATE_APP_MESSAGE } from "../../../convex/authErrors";
-import { addPasskeyMessage, deviceName, isRecentSignInRequired, passkeySignInMessage } from "./passkeyMessages";
+import {
+  addPasskeyMessage,
+  cleanPasskeyName,
+  deviceName,
+  isRecentSignInRequired,
+  passkeySignInMessage,
+} from "./passkeyMessages";
 
 test("only the recent sign-in error asks for a new sign-in", () => {
   expect(isRecentSignInRequired(new ConvexError("RECENT_SIGN_IN_REQUIRED"))).toBe(true);
@@ -34,4 +40,9 @@ test("the suggested name comes from the device", () => {
   expect(deviceName("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)")).toBe("iPhone");
   expect(deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)")).toBe("Mac");
   expect(deviceName("Mozilla/5.0 (X11; Linux x86_64)")).toBe("This device");
+});
+
+test("a pasted name loses the invisible characters the server refuses", () => {
+  expect(cleanPasskeyName(" Mac\u200bBook\u200e\t ")).toBe("MacBook");
+  expect(cleanPasskeyName("\u200b")).toBe("");
 });

@@ -12,7 +12,8 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
           <CardDescription>Sign in to start planning</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <PasskeySignInButton />
+          {/* A full load also clears an earlier GitHub error, which the Passkeys page would show again. */}
+          <PasskeySignInButton onSignedIn={() => window.location.replace("/dashboard")} />
           <SignInButton />
         </CardContent>
       </Card>

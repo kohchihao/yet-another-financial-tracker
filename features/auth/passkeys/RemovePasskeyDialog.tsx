@@ -29,7 +29,7 @@ export function RemovePasskeyDialog(remove: PasskeysView["remove"]) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={remove.pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={remove.busy} onClick={() => void remove.confirm()}>
             Remove
           </AlertDialogAction>

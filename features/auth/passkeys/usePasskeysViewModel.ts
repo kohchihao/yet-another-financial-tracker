@@ -8,7 +8,12 @@ import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { githubFlowMessage } from "@/features/auth/lib/githubSignInError";
-import { addPasskeyMessage, deviceName, isRecentSignInRequired } from "@/features/auth/lib/passkeyMessages";
+import {
+  addPasskeyMessage,
+  cleanPasskeyName,
+  deviceName,
+  isRecentSignInRequired,
+} from "@/features/auth/lib/passkeyMessages";
 import { convexErrorMessage } from "@/lib/errors";
 import { usePasskeySupport } from "./usePasskeySupport";
 
@@ -108,9 +113,11 @@ export function usePasskeysViewModel() {
         const optionsJSON = (fresh ? options.value : await startAdd()) as PublicKeyCredentialCreationOptionsJSON;
         if (!isLatest()) return;
         const { id, rawId, type, response } = await startRegistration({ optionsJSON });
-        setDialog("saving");
+        // Cancel can come too late to stop the device. Save the passkey anyway, so it isn't left unusable.
+        if (isLatest()) setDialog("saving");
+        const passkeyName = cleanPasskeyName(name);
         const result = await finishAdd({
-          name,
+          name: passkeyName,
           // Only the fields the passkey component accepts.
           response: {
             id,
@@ -124,11 +131,12 @@ export function usePasskeysViewModel() {
             },
           },
         });
+        if (!isLatest()) return;
         if (!result.success) {
           setAddError(addPasskeyMessage(result.userError.error));
           return setDialog("name");
         }
-        setAdded(name.trim());
+        setAdded(passkeyName);
         setDialog(null);
       },
       (error) => {
@@ -196,7 +204,7 @@ export function usePasskeysViewModel() {
       setName,
       error: addError,
       submitLabel: addError ? "Try again" : "Continue",
-      canSubmit: name.trim() !== "",
+      canSubmit: cleanPasskeyName(name) !== "",
       submit: submitName,
       close: closeAdd,
     },
@@ -211,8 +219,10 @@ export function usePasskeysViewModel() {
       name: removing?.name ?? "",
       error: removeError,
       busy: busy || !isAuthenticated,
+      // Once sent, a removal can't be called off, so the dialog stays until it is done.
+      pending: busy,
       confirm: confirmRemove,
-      close: closeDialog,
+      close: () => !busy && closeDialog(),
     },
   };
 }
