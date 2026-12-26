@@ -5,7 +5,7 @@ description: "Prove CSPX Tracker auth and MCP behavior by driving the real app: 
 
 # Verify CSPX Tracker in the browser and over HTTP
 
-CSPX Tracker (this repo) is a single-user Next.js app. Auth is Convex Auth v2 (`@convex-dev/auth` 2.0.0) with a GitHub provider. `proxy.ts` sends anonymous visitors from `/dashboard` to `/sign-in`. `POST /auth/refresh` with no session returns 401 and `{"tokens":null}`. `/api/mcp` accepts a personal API key (`Authorization: Bearer yaft_…`) and rejects anything else with 401.
+CSPX Tracker (this repo) is a single-user Next.js app. Auth is Convex Auth v2 (`@convex-dev/auth` 2.1.0) with a GitHub provider. `proxy.ts` sends anonymous visitors from `/dashboard` to `/sign-in`. `POST /auth/refresh` with no session returns 401 and `{"tokens":null}`. `/api/mcp` accepts a personal API key (`Authorization: Bearer yaft_…`) and rejects anything else with 401.
 
 This skill proves those surfaces against a **local anonymous Convex backend**. It does not log into GitHub, does not set `CONVEX_DEPLOY_KEY`, and does not read or write a cloud deployment's secrets.
 

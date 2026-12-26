@@ -11,6 +11,6 @@ export async function requireUser(ctx: QueryCtx | MutationCtx) {
 
 /** `requireUser` for actions. */
 export async function requireUserInAction(ctx: ActionCtx) {
-  // auth 2.0.0 types runQuery from convex 1.48; 1.50's action runQuery differs. Documented as supported in actions. Remove when @convex-dev/auth fixes the type.
+  // auth 2.1.0 types runQuery from convex 1.48; 1.50's action runQuery differs. Documented as supported in actions. Remove when @convex-dev/auth fixes the type.
   return requireUser(ctx as unknown as QueryCtx);
 }

@@ -30,7 +30,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const user = {
     name: viewer?.name ?? "User",
     email: viewer?.email ?? "",
-    avatar: viewer?.image ?? "",
+    avatar: viewer?.image,
   };
 
   return (

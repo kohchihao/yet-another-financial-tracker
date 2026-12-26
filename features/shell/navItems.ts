@@ -1,4 +1,4 @@
-import { BarChart2, CreditCard, LineChart, List, type LucideIcon } from "lucide-react";
+import { BarChart2, CreditCard, KeyRound, LineChart, List, type LucideIcon } from "lucide-react";
 
 type NavGroup = { label: string | null; items: { title: string; href: string; icon: LucideIcon }[] };
 
@@ -12,7 +12,13 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: "Transactions", href: "/dashboard/transactions", icon: List },
     ],
   },
-  { label: "Settings", items: [{ title: "Cards", href: "/dashboard/settings/cards", icon: CreditCard }] },
+  {
+    label: "Settings",
+    items: [
+      { title: "Cards", href: "/dashboard/settings/cards", icon: CreditCard },
+      { title: "Passkeys", href: "/dashboard/settings/passkeys", icon: KeyRound },
+    ],
+  },
 ];
 
 export function navTitle(pathname: string): string {
