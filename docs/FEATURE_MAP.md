@@ -10,6 +10,7 @@ The files behind each feature. For the folder layout, rules and words, read `AGE
 | [Cards](#cards) | `/dashboard/settings/cards` | `features/statements/cards/` |
 | [MCP server and API keys](#mcp-server-and-api-keys) | `/api/mcp` | `features/mcp/` |
 | [Sign-in](#sign-in) | `/sign-in`, `/auth/*` | `features/auth/`, `proxy.ts` |
+| [Passkeys](#passkeys) | `/sign-in` | `convex/passkeys.ts` |
 | [Shell and privacy](#shell-and-privacy) | every signed-in page | `features/shell/`, `features/privacy/` |
 | [Scripts](#scripts) | command line | `scripts/` |
 
@@ -84,6 +85,14 @@ GitHub OAuth for one allowed account, with 5-day sessions in httpOnly cookies.
 - **Tables:** `users`
 - **Tests:** `convex/users.test.ts`, `convex/authActions.test.ts`, `convex/testSignIn.test.ts`, `features/auth/lib/githubSignInError.test.ts`
 - **Verify:** `.agents/skills/verify-cspx/`; `drive.sh` with no mode also proves the test sign-in is refused when its flag is off
+
+## Passkeys
+
+Signing in with a fingerprint, face or screen lock, next to GitHub. The owner adds, names and removes passkeys in Settings.
+
+- **Convex:** `convex/passkeys.ts` (list, add, remove, start a sign-in), `convex/lib/passkeys.ts` (domain, origin, 10-minute limit), `convex/auth.ts`, `convex/users.ts` (`onPasskeySignIn`)
+- **Tables:** in the `authPasskey` component
+- **Tests:** `convex/passkeys.test.ts`
 
 ## Shell and privacy
 
