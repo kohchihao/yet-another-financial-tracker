@@ -5,7 +5,7 @@ import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/bro
 import { useOauth } from "@convex-dev/auth/methods/github/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { githubFlowMessage } from "@/features/auth/lib/githubSignInError";
 import { addPasskeyMessage, deviceName, isRecentSignInRequired } from "@/features/auth/lib/passkeyMessages";
@@ -15,6 +15,10 @@ import { usePasskeySupport } from "./usePasskeySupport";
 export type PasskeysView = ReturnType<typeof usePasskeysViewModel>;
 
 const dateFormat = new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "short", year: "numeric" });
+
+// The challenge lasts 10 minutes and the browser prompt up to 9, so older options could run out
+// mid-prompt. The device would then keep a passkey that the server refused.
+const OPTIONS_FRESH_MS = 60_000;
 
 /** The browser's error for a failed prompt, whichever library wrapped it. */
 const errorName = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error.name : "");
@@ -30,28 +34,50 @@ export function usePasskeysViewModel() {
   const finishAdd = useMutation(api.passkeys.finishAdd);
   const removePasskey = useMutation(api.passkeys.remove);
 
-  const [dialog, setDialog] = useState<"name" | "waiting" | "again" | "remove" | null>(null);
+  const [dialog, setDialog] = useState<"name" | "waiting" | "saving" | "again" | "remove" | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
   // Fetched before the name is asked for, so an old sign-in is caught first and the
   // browser prompt opens straight from the click. Each prompt uses its options up.
-  const [options, setOptions] = useState<FunctionReturnType<typeof api.passkeys.startAdd> | null>(null);
+  const [options, setOptions] = useState<{
+    value: FunctionReturnType<typeof api.passkeys.startAdd>;
+    fetchedAt: number;
+  } | null>(null);
   const [name, setName] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ passkeyId: string; name: string } | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  /** Runs `work`; a sign-in that is too old opens the "Sign in again" dialog instead of `onError`. */
-  async function withRecentSignIn(work: () => Promise<void>, onError: (error: unknown) => void) {
+  // Counts requests. One that finishes after the owner has moved on must not change the dialog.
+  const latestRequest = useRef(0);
+
+  function abandonRequest() {
+    latestRequest.current++;
+    setBusy(false);
+  }
+
+  function closeDialog() {
+    abandonRequest();
+    setDialog(null);
+  }
+
+  /**
+   * Runs `work`; a sign-in that is too old opens the "Sign in again" dialog instead of `onError`.
+   * `work` checks `isLatest` after each wait. Errors of an abandoned request are dropped.
+   */
+  async function withRecentSignIn(work: (isLatest: () => boolean) => Promise<void>, onError: (error: unknown) => void) {
+    const request = ++latestRequest.current;
+    const isLatest = () => latestRequest.current === request;
     setBusy(true);
     try {
-      await work();
+      await work(isLatest);
     } catch (error) {
+      if (!isLatest()) return;
       if (isRecentSignInRequired(error)) setDialog("again");
       else onError(error);
     } finally {
-      setBusy(false);
+      if (isLatest()) setBusy(false);
     }
   }
 
@@ -59,8 +85,10 @@ export function usePasskeysViewModel() {
     setAdded(null);
     setPageError(null);
     await withRecentSignIn(
-      async () => {
-        setOptions(await startAdd());
+      async (isLatest) => {
+        const value = await startAdd();
+        if (!isLatest()) return;
+        setOptions({ value, fetchedAt: Date.now() });
         setName(deviceName(navigator.userAgent));
         setAddError(null);
         setDialog("name");
@@ -74,10 +102,13 @@ export function usePasskeysViewModel() {
     setAddError(null);
     setDialog("waiting");
     await withRecentSignIn(
-      async () => {
-        const optionsJSON = (options ?? (await startAdd())) as PublicKeyCredentialCreationOptionsJSON;
+      async (isLatest) => {
         setOptions(null);
+        const fresh = options && Date.now() - options.fetchedAt < OPTIONS_FRESH_MS;
+        const optionsJSON = (fresh ? options.value : await startAdd()) as PublicKeyCredentialCreationOptionsJSON;
+        if (!isLatest()) return;
         const { id, rawId, type, response } = await startRegistration({ optionsJSON });
+        setDialog("saving");
         const result = await finishAdd({
           name,
           // Only the fields the passkey component accepts.
@@ -113,13 +144,23 @@ export function usePasskeysViewModel() {
     if (!removing) return;
     setRemoveError(null);
     await withRecentSignIn(
-      async () => {
+      async (isLatest) => {
         // PASSKEY_NOT_FOUND means it is already gone, for example removed in another tab.
         await removePasskey({ passkeyId: removing.passkeyId });
-        setDialog(null);
+        if (isLatest()) setDialog(null);
       },
       (error) => setRemoveError(convexErrorMessage(error)),
     );
+  }
+
+  function closeAdd() {
+    // The device has made the passkey by now, so it can only finish.
+    if (dialog === "saving") return;
+    if (dialog !== "waiting") return closeDialog();
+    abandonRequest();
+    WebAuthnAbortService.cancelCeremony();
+    setAddError(addPasskeyMessage("AbortError"));
+    setDialog("name");
   }
 
   return {
@@ -129,6 +170,7 @@ export function usePasskeysViewModel() {
       name,
       added: `Added ${dateFormat.format(new Date(createdAt))}`,
       openRemove: () => {
+        abandonRequest();
         setAdded(null);
         setPageError(null);
         setRemoveError(null);
@@ -147,20 +189,20 @@ export function usePasskeysViewModel() {
     canAdd: status === "supported" && !busy && isAuthenticated,
     openAdd,
     add: {
-      open: dialog === "name" || dialog === "waiting",
-      waiting: dialog === "waiting",
+      open: dialog === "name" || dialog === "waiting" || dialog === "saving",
+      waiting: dialog === "waiting" || dialog === "saving",
+      saving: dialog === "saving",
       name,
       setName,
       error: addError,
       submitLabel: addError ? "Try again" : "Continue",
       canSubmit: name.trim() !== "",
       submit: submitName,
-      /** Closing during the browser prompt cancels it, which reports back as "Not added". */
-      close: () => (dialog === "waiting" ? WebAuthnAbortService.cancelCeremony() : setDialog(null)),
+      close: closeAdd,
     },
     again: {
       open: dialog === "again",
-      close: () => setDialog(null),
+      close: closeDialog,
       // The Convex connection keeps the old session until the page loads again.
       onSignedIn: () => window.location.reload(),
     },
@@ -170,7 +212,7 @@ export function usePasskeysViewModel() {
       error: removeError,
       busy: busy || !isAuthenticated,
       confirm: confirmRemove,
-      close: () => setDialog(null),
+      close: closeDialog,
     },
   };
 }

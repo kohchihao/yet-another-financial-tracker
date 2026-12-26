@@ -1114,6 +1114,37 @@ async function passkeys({ page, phone }) {
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await dialog.waitFor({ state: "hidden" });
 
+  // Slow or abandoned requests: they must not touch a dialog opened since.
+  const removeDialog = page.getByRole("alertdialog");
+  await page.context().setOffline(true);
+  await addPasskey.click();
+  await page.getByRole("button", { name: "Remove MacBook" }).click();
+  await removeDialog.getByText("Remove MacBook?").waitFor();
+  await page.context().setOffline(false);
+  await page.waitForTimeout(3000);
+  check("a late start doesn't replace the dialog", (await removeDialog.isVisible()) && !(await dialog.isVisible()));
+  await removeDialog.getByRole("button", { name: "Cancel" }).click();
+  await removeDialog.waitFor({ state: "hidden" });
+
+  await addPasskey.click();
+  await dialog.getByLabel("Name").waitFor();
+  await page.evaluate(() => {
+    const now = Date.now;
+    window.restoreNow = () => (Date.now = now);
+    Date.now = () => now() + 11 * 60_000;
+  });
+  await page.context().setOffline(true);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.getByText("Waiting for your browser…").waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByText("Not added. The prompt closed or timed out.").waitFor({ timeout: 2000 });
+  check("an old name dialog fetches new options, and Cancel works while it waits for them", true);
+  await page.evaluate(() => window.restoreNow());
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.context().setOffline(false);
+  await page.waitForTimeout(3000);
+  check("a cancelled add stays closed", !(await dialog.isVisible()));
+
   // 3. After 10 minutes, adding and removing need a new sign-in: with the passkey, then with GitHub.
   await setSessionAge(11);
   await page.getByRole("button", { name: "Remove MacBook" }).click();

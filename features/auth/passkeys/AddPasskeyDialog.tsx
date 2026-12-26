@@ -26,10 +26,10 @@ export function AddPasskeyDialog(add: PasskeysView["add"]) {
             </DialogHeader>
             <p role="status" className="flex items-center gap-2.5">
               <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
-              Waiting for your browser…
+              {add.saving ? "Saving…" : "Waiting for your browser…"}
             </p>
             <DialogFooter>
-              <Button variant="outline" onClick={add.close}>
+              <Button variant="outline" disabled={add.saving} onClick={add.close}>
                 Cancel
               </Button>
             </DialogFooter>
