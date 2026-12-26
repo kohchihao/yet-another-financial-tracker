@@ -5,7 +5,7 @@ import type { PublicKeyCredentialCreationOptionsJSON } from "@simplewebauthn/bro
 import { useOauth } from "@convex-dev/auth/methods/github/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { githubFlowMessage } from "@/features/auth/lib/githubSignInError";
 import {
@@ -25,6 +25,9 @@ const dateFormat = new Intl.DateTimeFormat("en-SG", { day: "numeric", month: "sh
 // mid-prompt. The device would then keep a passkey that the server refused.
 const OPTIONS_FRESH_MS = 60_000;
 
+/** Holds the session that "Sign in again" replaces, because GitHub sign-in leaves the page. */
+const REPLACED_SESSION_KEY = "replacedSessionId";
+
 /** The browser's error for a failed prompt, whichever library wrapped it. */
 const errorName = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error.name : "");
 
@@ -38,6 +41,17 @@ export function usePasskeysViewModel() {
   const startAdd = useMutation(api.passkeys.startAdd);
   const finishAdd = useMutation(api.passkeys.finishAdd);
   const removePasskey = useMutation(api.passkeys.remove);
+  const endReplacedSession = useMutation(api.passkeys.endReplacedSession);
+
+  // Runs when the page loads and again once a GitHub sign-in has swapped the session.
+  useEffect(() => {
+    const sessionId = sessionStorage.getItem(REPLACED_SESSION_KEY);
+    if (!isAuthenticated || !sessionId) return;
+    endReplacedSession({ sessionId }).then(
+      (settled) => settled && sessionStorage.removeItem(REPLACED_SESSION_KEY),
+      (error) => console.error("Ending the replaced session failed:", error),
+    );
+  }, [isAuthenticated, endReplacedSession]);
 
   const [dialog, setDialog] = useState<"name" | "waiting" | "saving" | "again" | "remove" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,8 +93,10 @@ export function usePasskeysViewModel() {
       await work(isLatest);
     } catch (error) {
       if (!isLatest()) return;
-      if (isRecentSignInRequired(error)) setDialog("again");
-      else onError(error);
+      if (isRecentSignInRequired(error)) {
+        sessionStorage.setItem(REPLACED_SESSION_KEY, error.data.sessionId);
+        setDialog("again");
+      } else onError(error);
     } finally {
       if (isLatest()) setBusy(false);
     }

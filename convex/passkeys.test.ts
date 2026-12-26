@@ -7,6 +7,7 @@ import { registerPassword } from "../node_modules/@convex-dev/auth/src/testing/p
 import { registerUsername } from "../node_modules/@convex-dev/auth/src/testing/username.ts";
 import { api, internal } from "./_generated/api";
 import { PRIVATE_APP_MESSAGE } from "./authErrors";
+import { RECENT_SIGN_IN_MS, REPLACED_SESSION_MS } from "./lib/passkeys";
 import schema from "./schema";
 import { TEST_USERNAME } from "./users";
 
@@ -167,6 +168,26 @@ test("a user without a passkey can start adding one, until the sign-in is 10 min
   vi.advanceTimersByTime(10 * 60 * 1000 + 1);
   await expect(owner.mutation(api.passkeys.startAdd)).rejects.toThrow("RECENT_SIGN_IN_REQUIRED");
   await expect(owner.mutation(api.passkeys.remove, { passkeyId: "x" })).rejects.toThrow("RECENT_SIGN_IN_REQUIRED");
+});
+
+test("signing in again ends the replaced session, but only from a recent sign-in", async () => {
+  const t = setup();
+  const old = await signedIn(t);
+  const sessionId = (await old.run((ctx) => ctx.auth.getUserIdentity()))!.subject;
+  expect(await old.mutation(api.passkeys.endReplacedSession, { sessionId })).toBe(false);
+  vi.advanceTimersByTime(RECENT_SIGN_IN_MS + 1);
+  const otherDevice = await signedIn(t);
+  const current = await signedIn(t);
+  const otherId = (await otherDevice.run((ctx) => ctx.auth.getUserIdentity()))!.subject;
+  expect(await old.mutation(api.passkeys.endReplacedSession, { sessionId: otherId })).toBe(false);
+
+  expect(await current.mutation(api.passkeys.endReplacedSession, { sessionId })).toBe(true);
+  vi.advanceTimersByTime(REPLACED_SESSION_MS - 1);
+  expect(await old.query(api.passkeys.list)).toEqual([]);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  await expect(old.query(api.passkeys.list)).rejects.toThrow("Unauthenticated");
+  expect(await otherDevice.query(api.passkeys.list)).toEqual([]);
+  expect(await current.query(api.passkeys.list)).toEqual([]);
 });
 
 test("a passkey can't create a user, and only signs in the allowlisted email", async () => {

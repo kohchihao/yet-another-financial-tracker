@@ -10,7 +10,7 @@ import {
 } from "./passkeyMessages";
 
 test("only the recent sign-in error asks for a new sign-in", () => {
-  expect(isRecentSignInRequired(new ConvexError("RECENT_SIGN_IN_REQUIRED"))).toBe(true);
+  expect(isRecentSignInRequired(new ConvexError({ code: "RECENT_SIGN_IN_REQUIRED", sessionId: "s" }))).toBe(true);
   expect(isRecentSignInRequired(new ConvexError("Unauthenticated"))).toBe(false);
   expect(isRecentSignInRequired(new Error("RECENT_SIGN_IN_REQUIRED"))).toBe(false);
 });

@@ -112,7 +112,7 @@ Convex functions get the signed-in user from `requireUser` (or `requireUserInAct
 Passkeys (`convex/passkeys.ts`) sign in the existing owner and never create a user.
 
 - `onPasskeySignIn` checks the stored email against `ALLOWED_GITHUB_LOGIN` at every sign-in.
-- Adding or removing one needs a session less than 10 minutes old.
+- Adding or removing one needs a session less than 10 minutes old. Signing in again for that ends the replaced session 5 minutes later. Ending it at once would sign out every open tab, new session included.
 - `PASSKEY_RP_ID` and `PASSKEY_ORIGIN` set the one address where passkeys work. Without them it is `http://localhost:3000`. On any other address the button is hidden. Changing `PASSKEY_RP_ID` makes every existing passkey stop working.
 - Convex Auth can't add a first passkey to a GitHub user, so `convex/passkeys.ts` calls the passkey component directly. `@convex-dev/auth` is pinned to an exact version for this. Run the `passkeys` drive after an upgrade.
 - After a sign-in while already signed in, the Convex connection keeps the old session until the page reloads.

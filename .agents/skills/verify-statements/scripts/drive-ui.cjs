@@ -1082,6 +1082,11 @@ async function passkeys({ page, phone }) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await setSessionAge(0);
+  // The page forgets the old session once Convex has taken the request to end it.
+  const replacedSessionEnds = async (way) => {
+    await page.waitForFunction(() => sessionStorage.getItem("replacedSessionId") === null);
+    check(`signing in again with ${way} ends the replaced session`, true);
+  };
 
   // 1. Empty, then a name, a cancelled prompt and a passkey.
   await both("k01-empty", (p) => p.getByText("No passkeys yet").waitFor());
@@ -1163,6 +1168,7 @@ async function passkeys({ page, phone }) {
   await addPasskey.click();
   await dialog.getByLabel("Name").waitFor();
   check("signing in again with the passkey unlocks adding", page.url() === PASSKEYS_URL);
+  await replacedSessionEnds("passkey");
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await setSessionAge(11);
@@ -1179,6 +1185,7 @@ async function passkeys({ page, phone }) {
   await addPasskey.click();
   await dialog.getByLabel("Name").waitFor();
   check("signing in again with GitHub returns here and unlocks adding", page.url() === PASSKEYS_URL);
+  await replacedSessionEnds("GitHub");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await dialog.waitFor({ state: "hidden" });
 

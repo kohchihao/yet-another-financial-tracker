@@ -1,8 +1,8 @@
 import type { StartAutofillSignInResult } from "@convex-dev/auth/methods/username-passkey/server";
 import { ConvexError, v } from "convex/values";
-import { api, components } from "./_generated/api";
-import { mutation, query, type MutationCtx } from "./_generated/server";
-import { PASSKEY_ORIGIN, PASSKEY_RP_ID, RECENT_SIGN_IN_MS } from "./lib/passkeys";
+import { api, components, internal } from "./_generated/api";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { PASSKEY_ORIGIN, PASSKEY_RP_ID, RECENT_SIGN_IN_MS, REPLACED_SESSION_MS } from "./lib/passkeys";
 import { requireUser } from "./lib/session";
 
 // Convex Auth's own "add a passkey" functions refuse a user who has none yet, and
@@ -18,18 +18,24 @@ function base64url(bytes: ArrayBuffer): string {
     .replace(/=+$/, "");
 }
 
+/** The signed-in user, their sessions, and whether this one began in the last 10 minutes. */
+async function currentSession(ctx: MutationCtx) {
+  const userId = await requireUser(ctx);
+  const sessionId = (await ctx.auth.getUserIdentity())!.subject;
+  const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
+  const session = sessions.find((s) => s.sessionId === sessionId);
+  const recent = session !== undefined && Date.now() - session.creationTime <= RECENT_SIGN_IN_MS;
+  return { userId, sessionId, sessions, recent };
+}
+
 /**
  * The signed-in user, if this session began in the last 10 minutes. A stolen
  * older session then can't add a passkey and keep access after it expires.
+ * The error names the session, for `endReplacedSession` after the new sign-in.
  */
 async function requireRecentSignIn(ctx: MutationCtx) {
-  const userId = await requireUser(ctx);
-  const identity = await ctx.auth.getUserIdentity();
-  const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
-  const session = sessions.find((s) => s.sessionId === identity?.subject);
-  if (!session || Date.now() - session.creationTime > RECENT_SIGN_IN_MS) {
-    throw new ConvexError("RECENT_SIGN_IN_REQUIRED");
-  }
+  const { userId, sessionId, recent } = await currentSession(ctx);
+  if (!recent) throw new ConvexError({ code: "RECENT_SIGN_IN_REQUIRED", sessionId });
   return userId;
 }
 
@@ -120,6 +126,33 @@ export const remove = mutation({
   handler: async (ctx, { passkeyId }) => {
     const userId = await requireRecentSignIn(ctx);
     return await ctx.runMutation(passkeys.deletePasskey, { userId, passkeyId });
+  },
+});
+
+/**
+ * Ends the session that "Sign in again" replaced, after a delay for other open tabs. Only a recent
+ * sign-in may do this, so a stolen session can't sign the owner out. Returns whether it is settled:
+ * false means the new sign-in hasn't happened yet.
+ */
+export const endReplacedSession = mutation({
+  args: { sessionId: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { sessionId }) => {
+    const current = await currentSession(ctx);
+    if (!current.recent || sessionId === current.sessionId) return false;
+    if (current.sessions.some((s) => s.sessionId === sessionId)) {
+      await ctx.scheduler.runAfter(REPLACED_SESSION_MS, internal.passkeys.revokeSession, { sessionId });
+    }
+    return true;
+  },
+});
+
+export const revokeSession = internalMutation({
+  args: { sessionId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { sessionId }) => {
+    await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: [sessionId] });
+    return null;
   },
 });
 

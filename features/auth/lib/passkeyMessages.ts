@@ -2,8 +2,8 @@ import { ConvexError } from "convex/values";
 import { PRIVATE_APP_MESSAGE } from "../../../convex/authErrors";
 
 /** What `convex/passkeys.ts` throws when the sign-in is more than 10 minutes old. */
-export const isRecentSignInRequired = (error: unknown) =>
-  error instanceof ConvexError && error.data === "RECENT_SIGN_IN_REQUIRED";
+export const isRecentSignInRequired = (error: unknown): error is ConvexError<{ code: string; sessionId: string }> =>
+  error instanceof ConvexError && error.data?.code === "RECENT_SIGN_IN_REQUIRED";
 
 /** Why a passkey sign-in failed. Takes the `userError` of the sign-in hook, which holds anything thrown in `cause`. */
 export function passkeySignInMessage(userError: { error: string; cause?: unknown }): string {

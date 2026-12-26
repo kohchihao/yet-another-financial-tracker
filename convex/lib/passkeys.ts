@@ -7,3 +7,10 @@ export const PASSKEY_ORIGIN = (env.PASSKEY_ORIGIN ?? "http://localhost:3000").re
 
 /** Adding or removing a passkey needs a sign-in this recent. */
 export const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
+
+/**
+ * How long a session lives on after "Sign in again" replaces it. Other open tabs still use it until
+ * their one-minute token renews. If it ended before that, Convex Auth would sign those tabs out, and
+ * with them the new session, because the tabs share its cookie.
+ */
+export const REPLACED_SESSION_MS = 5 * 60 * 1000;
