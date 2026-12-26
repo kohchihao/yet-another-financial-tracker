@@ -1,6 +1,6 @@
 # CSPX Tracker
 
-Personal portfolio tracker for IBKR CSPX investments. Next.js 16 (App Router) + [Convex](https://convex.dev) backend, gated by GitHub OAuth.
+Personal portfolio tracker for IBKR CSPX investments. Next.js 16 (App Router) + [Convex](https://convex.dev) backend, gated by GitHub OAuth or a passkey.
 
 The code is organised by feature. [AGENTS.md](AGENTS.md) explains the folders, rules and words, and [docs/FEATURE_MAP.md](docs/FEATURE_MAP.md) lists the files behind each feature.
 
@@ -43,6 +43,15 @@ Convex env vars live on the deployment, not in `.env.local`. Check them with `np
 
 `AUTH_GITHUB_CLIENT_ID`, `AUTH_GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_LOGIN` (the allowed GitHub **email**)
 
+Optional, for passkeys: `PASSKEY_RP_ID` (the domain) and `PASSKEY_ORIGIN` (the full address). Without them passkeys work only at `http://localhost:3000`. Production needs both before passkeys show there:
+
+```bash
+npx convex env set --prod PASSKEY_RP_ID stonks.kohchihao.com
+npx convex env set --prod PASSKEY_ORIGIN https://stonks.kohchihao.com
+```
+
+A passkey belongs to its domain, so changing `PASSKEY_RP_ID` later means adding every passkey again.
+
 A local `npx convex dev` push fails until those three exist on the local deployment. Placeholders are enough:
 
 ```bash
@@ -64,6 +73,13 @@ The GitHub OAuth app's callback URL is `https://<deployment>.convex.site/oauth/g
    ```
 
    Or explore the tools interactively with `npx @modelcontextprotocol/inspector` (Streamable HTTP, same URL and header).
+
+## Testing passkeys locally
+
+1. `npm run dev`, open `http://localhost:3000` (not `127.0.0.1` or another port) and sign in with GitHub. The dev deployment needs real GitHub credentials.
+2. Add a passkey in Settings > Passkeys, sign out, and sign in with it.
+
+Local passkeys work only on `localhost`. To run the whole flow without prompts, use the `passkeys` mode of `.agents/skills/verify-statements/`.
 
 ## Deploying
 

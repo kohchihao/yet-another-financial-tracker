@@ -46,7 +46,7 @@ Step 3 leaves the flag off. To drive again, run Cleanup then Launch.
 .agents/skills/verify-statements/scripts/drive.sh compare /tmp/verify-statements/before /tmp/verify-statements/after
 ```
 
-`all` runs every single step below in about a minute (trades and statements use separate tables, so they run side by side). `compare` checks the two folders file by file: screenshots pixel by pixel, the page HTML saved next to each shot, CSV downloads and MCP results. Ids, times and key prefixes are blanked. Two runs of the same code match, so a `DIFF` is a real change. A `NOTE` is a few pixels of text smoothing, which varies between runs. Take both runs on the same day: the seeded months follow today's date.
+`all` runs every single step below except `passkeys` in about a minute (trades and statements use separate tables, so they run side by side). `compare` checks the two folders file by file: screenshots pixel by pixel, the page HTML saved next to each shot, CSV downloads and MCP results. Ids, times and key prefixes are blanked. Two runs of the same code match, so a `DIFF` is a real change. A `NOTE` is a few pixels of text smoothing, which varies between runs. Take both runs on the same day: the seeded months follow today's date.
 
 Drives reuse their browser sessions from `/tmp/verify-statements/sessions`, because password sign-in is limited to 5 attempts, then 1 a minute.
 
@@ -92,6 +92,20 @@ Empties `cards`, `statements`, `spendRows` and `merchantRules` on the local anon
 ```
 
 The same emptying, then `drive-ui.cjs transactions`: the empty state; two cards added with the Cards page's session mutation and the same six months imported over MCP (39 outgoing rows, two pages, with flags); then, at 1280 and 390 (`tNN-*.png`), the default list, each filter and a combined one (row counts checked against the seeded data), one whole statement (payment included, file name and matching totals, its CSV), sort by amount both ways, an inline category change (the Groceries total moves by the row's amount), apply-to-merchant (every row of the merchant changes, and `list_categories` over MCP returns the rule: `t15-list_categories.json`), the row menu, an exclude (the Spending page's outgoing and the shown total drop by exactly that row), a dismissed flag, bulk re-categorise, page 2, the filtered-empty state, the privacy eye, dark mode, the sidebar and the mobile menu. Three CSV exports are downloaded and their row counts compared with the filter's (`t27-export-*.csv`, `t27-export.json`). Signs in twice, like `spending`.
+
+### Passkeys
+
+```bash
+.agents/skills/verify-statements/scripts/drive.sh passkeys /tmp/verify-statements/<name>
+```
+
+Empties the passkeys, then `drive-ui.cjs passkeys` uses Chrome's simulated authenticator (`kNN-*.png`): a cancelled prompt, a first passkey, a second one refused on the same device, the "Sign in again" dialog with the passkey and with GitHub, dark mode, the mobile menu, sign-in with the passkey, a failed fingerprint, an account that is no longer allowed, a removed passkey, and another address, where passkeys are off.
+
+- GitHub is faked: its page sends the browser straight back, and the test user's sign-in answers for it.
+- The 10-minute limit is reached by moving `_creationTime` of the local sessions.
+- It sets `ALLOWED_GITHUB_LOGIN` to the test user's email and `PASSKEY_ORIGIN` to another address on the local deployment, and puts both back.
+
+It isn't part of `all`, because those changes would affect the drives beside it.
 
 | File in `/tmp/verify-statements/` | What |
 | --- | --- |

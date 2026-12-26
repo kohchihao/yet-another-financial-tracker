@@ -98,6 +98,7 @@ Signing in with a fingerprint, face or screen lock, next to GitHub. The owner ad
 - **Convex:** `convex/passkeys.ts` (list, add, remove, start a sign-in), `convex/lib/passkeys.ts` (domain, origin, 10-minute limit), `convex/auth.ts`, `convex/users.ts` (`onPasskeySignIn`)
 - **Tables:** in the `authPasskey` component
 - **Tests:** `convex/passkeys.test.ts`, `features/auth/lib/passkeyMessages.test.ts`
+- **Verify:** `passkeys`
 
 ## Shell and privacy
 
