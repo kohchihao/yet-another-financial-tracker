@@ -7,6 +7,10 @@ export const auth = setupConvexAuthServer({
   signOut: api.auth.signOut,
   // signInWithUsernamePassword is the test-only sign-in; Convex refuses it
   // unless TEST_SIGNIN_ENABLED is "1" on the deployment.
-  signIn: [api.auth.completeSignInWithGithub, api.auth.signInWithUsernamePassword],
+  signIn: [
+    api.auth.completeSignInWithGithub,
+    api.auth.finishSignInWithUsernamePasskey,
+    api.auth.signInWithUsernamePassword,
+  ],
   cookieOptions: { secure: process.env.NODE_ENV === "production" },
 });
