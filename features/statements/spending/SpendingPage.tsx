@@ -1,6 +1,8 @@
 "use client";
 
 import { NoStatements } from "@/features/statements/components/NoStatements";
+import { REFRESHING } from "@/features/statements/components/refreshing";
+import { cn } from "@/lib/utils";
 import { LatestRows } from "./LatestRows";
 import { MonthSelect } from "./MonthSelect";
 import { OutgoingChart } from "./OutgoingChart";
@@ -19,11 +21,11 @@ export function SpendingPage() {
       {vm.status === "empty" ? (
         <NoStatements />
       ) : (
-        <>
+        <div aria-busy={vm.isRefreshing || undefined} className={cn("space-y-6", REFRESHING)}>
           <SpendingKpis kpis={vm.kpis} />
           <OutgoingChart chart={vm.chart} />
           <LatestRows latest={vm.latest} />
-        </>
+        </div>
       )}
     </div>
   );

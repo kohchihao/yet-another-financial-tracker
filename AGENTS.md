@@ -22,6 +22,7 @@ npm run check          # Types, ESLint, formatting and tests at the same time. R
 npm run format         # Format with Prettier (120 columns)
 npm run build          # Production build
 npm run docs:mcp       # Regenerate docs/mcp-tools.md from registered MCP tools
+npm run docs:machines  # Regenerate docs/state-machines.md from the state machines
 npm run check:images   # Check staged image sizes outside public/ (200 KB limit)
 npm run deploy:convex  # Push convex/ to production
 ```
@@ -47,24 +48,40 @@ features/       the web app, one folder per feature
   privacy/      the eye button that hides figures
 components/     shared by features: ui/ is shadcn, plus FormField
 convex/         backend: registered functions, with their logic in convex/lib/
-lib/            small pure helpers shared by everything
-docs/           FEATURE_MAP.md lists the files behind each feature
+lib/            small pure helpers shared by everything, and machine.ts for state machines
+hooks/          shared by features: useMachine, useRequest, useLastDefined
+docs/           FEATURE_MAP.md lists the files behind each feature, state-machines.md draws every state machine
 ```
 
 `docs/FEATURE_MAP.md` maps each feature to its routes, code, Convex functions, tables, tests and verification.
 
 ### Rules
 
-ESLint enforces the first three.
+ESLint enforces the first four.
 
 - `convex/`, `lib/` and `features/*/lib/` may import from `features/` only through `features/*/lib/`. Convex bundles that code, so files there also use relative imports, not `@/`.
 - `lib/` and `features/*/lib/` are plain functions: no React, no `components/`, no `hooks/`.
 - In `portfolio`, `statements` and `mcp`, components (`.tsx`) don't import `convex/react`. Queries, mutations and form state live in a `use*.ts` hook next to them.
+- No `useState(true)` or `useState(false)` in `features/`: a step in a flow belongs in a state machine (below). A plain setting, such as a checkbox, may disable the rule with a reason.
 - A page has one `use*ViewModel` hook that returns text ready to show. Its components take only the part they need, for example `SpendingView["kpis"]`, not the whole view model.
 - Components are `PascalCase.tsx`, hooks `useX.ts`, everything else `camelCase.ts`. `components/ui/` and `hooks/use-mobile.ts` keep their shadcn names.
 - Tests sit next to the file they test. Convex function tests are in `convex/`.
 - Next.js 16 uses `proxy.ts` at the project root as the middleware entry point. Do not add `middleware.ts`.
 - Import Convex functions from `convex/_generated/api`. Don't rename a registered function: the web app, the backfill script and the verify skills call them by name, and the web app and Convex can deploy at different times.
+
+### State machines
+
+Anything with steps (a dialog, a form that saves, a request that can fail) is a state machine, not a set of `open`, `saving` and `error` values. `docs/state-machines.md` draws each one. Read it before you change a flow.
+
+- A machine is a table in `features/*/lib/<name>Machine.ts`: for each state, the events it accepts and the state each leads to. Its types and `transition` are in `lib/machine.ts`. No React, no requests.
+- An event that isn't listed is refused and changes nothing. A handler returns `null` to refuse one because of its data.
+- Data lives in the state it belongs to: an error is part of `editing`, not a value beside it.
+- A hook runs it with `hooks/useMachine.ts`. `send` returns whether the event was accepted, so start a request with `if (!send({ type: "submitted" })) return;`. The second of two quick clicks stops there.
+- While something is being saved, the dialog can't be closed, so its error is never lost. If a state can be left with a request still running, give the request an id with `newRequestId` and refuse other ids, as `features/auth/lib/passkeysMachine.ts` does.
+- A button with nothing to fill in uses `hooks/useRequest.ts`.
+- A page that loads returns `status: "loading" | "empty" | "ready"`. Loading is never shown as empty. `hooks/useLastDefined.ts` keeps the last result on screen while the next one loads.
+
+To add or change one: edit the table, give `docs/stateMachines.test.ts` a sample of each event, run `npm run docs:machines`, and test the rules that matter next to the machine.
 
 ### Words
 
@@ -94,6 +111,7 @@ ESLint enforces the first three.
 | When adding or removing a passkey needs a new sign-in | `convex/passkeys.ts`, `convex/lib/passkeys.ts` |
 | Sidebar links and page titles | `features/shell/navItems.ts` |
 | What hidden figures look like | `features/privacy/lib/mask.ts` |
+| What a dialog or form does next | its `*Machine.ts`, listed in `docs/state-machines.md`, then `npm run docs:machines` |
 | Tables and indexes | `convex/schema.ts` |
 
 ## How it works

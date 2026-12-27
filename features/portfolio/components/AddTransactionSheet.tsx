@@ -23,7 +23,7 @@ function DerivedFigure({ label, value }: { label: string; value: number }) {
   );
 }
 
-export function AddTransactionSheet({ unitsHeld }: { unitsHeld: number }) {
+export function AddTransactionSheet({ unitsHeld }: { unitsHeld: number | null }) {
   const vm = useAddTrade(unitsHeld);
   return (
     <Sheet open={vm.open} onOpenChange={vm.setOpen}>
@@ -104,7 +104,11 @@ export function AddTransactionSheet({ unitsHeld }: { unitsHeld: number }) {
             <DerivedFigure label="Total Capital Output" value={vm.totalOutput} />
           </div>
 
-          {vm.error && <p className="text-sm text-destructive">{vm.error}</p>}
+          {vm.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {vm.error}
+            </p>
+          )}
 
           <Button type="submit" className="w-full" disabled={!vm.canSubmit}>
             {vm.submitting ? "Saving..." : "Save Transaction"}

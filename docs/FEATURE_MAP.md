@@ -14,7 +14,7 @@ The files behind each feature. For the folder layout, rules and words, read `AGE
 | [Shell and privacy](#shell-and-privacy) | every signed-in page | `features/shell/`, `features/privacy/` |
 | [Scripts](#scripts) | command line | `scripts/` |
 
-The verification commands are modes of `.agents/skills/verify-statements/scripts/drive.sh`.
+`docs/state-machines.md` draws the steps of every dialog, form and request named here. The verification commands are modes of `.agents/skills/verify-statements/scripts/drive.sh`.
 
 ## Portfolio
 
@@ -23,6 +23,7 @@ IBKR `CSPX` buys and sells in USD, the live `CSPX.L` price with a manual overrid
 - **Page:** `features/portfolio/PortfolioPage.tsx`, with `features/portfolio/hooks/usePortfolioViewModel.ts`
 - **Hooks:** `features/portfolio/hooks/usePrice.ts`, `features/portfolio/hooks/useAddTrade.ts`, `features/portfolio/hooks/useDeleteTrade.ts`, `features/portfolio/hooks/useImportTrades.ts`
 - **Lib:** `features/portfolio/lib/calculations.ts` (returns, formatting), `features/portfolio/lib/trades.ts` (rounding, sell limit), `features/portfolio/lib/tradesCsv.ts`
+- **State machines:** `features/portfolio/lib/addTradeMachine.ts`, `features/portfolio/lib/deleteTradeMachine.ts`, `features/portfolio/lib/importTradesMachine.ts`, `features/portfolio/lib/priceMachine.ts`, `features/portfolio/lib/priceOverrideMachine.ts`
 - **Convex:** `convex/transactions.ts`, `convex/prices.ts`, `convex/lib/transactions.ts`
 - **Tables:** `transactions`
 - **Tests:** next to each lib file; `convex/mcp.test.ts` covers the shared trade logic, `convex/authActions.test.ts` the price action's sign-in check
@@ -44,7 +45,8 @@ One month of credit card spending in SGD: outgoing, change from the month before
 Every outgoing row, 20 per page, with filters, sorting, category changes (one row, a merchant, or the ticked rows), excluding, dismissing flags, and a CSV export of the filtered rows. Picking a statement lists all its rows, payments and refunds too, with its file name, period and totals, to check against the original.
 
 - **Page:** `features/statements/transactions/StatementTransactionsPage.tsx`, with `features/statements/transactions/useStatementTransactionsViewModel.ts`
-- **Hooks:** `features/statements/transactions/useTransactionFilters.ts` (filters, sort, page), `features/statements/transactions/useRowActions.ts` (ticked rows, changes)
+- **Hooks:** `features/statements/transactions/useTransactionFilters.ts` with `features/statements/transactions/filterState.ts` (filters, sort, page), `features/statements/transactions/useRowActions.ts` (ticked rows, changes)
+- **State machines:** `features/statements/lib/bulkCategoryMachine.ts` (ticked rows)
 - **Lib:** `features/statements/transactions/transactionsView.ts` (option lists, statement totals, CSV), and the same statement lib as Spending
 - **Convex:** `convex/statements.ts` (`transactions`, `exportTransactions`, `setCategory`, `setExcluded`, `dismissFlag`), `convex/lib/statements/transactionFilters.ts`, `convex/lib/statements/editing.ts`, `convex/lib/statements/views.ts`
 - **Tables:** `cards`, `statements`, `spendRows`, `merchantRules`
@@ -56,6 +58,7 @@ Every outgoing row, 20 per page, with filters, sorting, category changes (one ro
 The owner's credit cards and their display order. Statements can only be imported for these.
 
 - **Page:** `features/statements/cards/CardsSettings.tsx`, with `features/statements/cards/useCardsViewModel.ts`
+- **State machines:** `features/statements/lib/addCardMachine.ts`, `features/statements/lib/renameCardMachine.ts`
 - **Convex:** `convex/cards.ts`, `convex/lib/cards.ts`
 - **Tables:** `cards`
 - **Tests:** `convex/cards.test.ts`
@@ -67,7 +70,8 @@ A stateless MCP server for agents: 11 tools (4 for trades, 7 for statements) and
 
 - **Request path:** `app/api/mcp/route.ts` forwards to `convex/http.ts`, which checks the key and registers the tools
 - **Tools:** `features/mcp/lib/server.ts` (trades), `features/mcp/lib/statements.ts` (statements, prompt)
-- **Dialog:** `features/mcp/ApiKeysDialog.tsx`, with `features/mcp/useApiKeysViewModel.ts`
+- **Dialog:** `features/mcp/ApiKeysDialog.tsx`, with `features/mcp/useApiKeysViewModel.ts` and `features/mcp/useCopy.ts`
+- **State machines:** `features/mcp/lib/createKeyMachine.ts`, `features/mcp/lib/copyMachine.ts`
 - **Lib:** `features/statements/lib/schema.ts` (import fields), `features/statements/lib/validate.ts` (import checks), `features/statements/lib/money.ts`, `lib/dates.ts`
 - **Convex:** `convex/mcp.ts` (trades), `convex/statements.ts` (internal functions), `convex/lib/statements/importing.ts`, `convex/apiKeys.ts`, `convex/lib/apiKeys.ts`
 - **Tables:** `apiKeys`, and every table except `users`
@@ -94,6 +98,7 @@ Signing in with a fingerprint, face or screen lock, next to GitHub. The owner ad
 - **Dialogs:** `features/auth/passkeys/AddPasskeyDialog.tsx`, `features/auth/passkeys/SignInAgainDialog.tsx`, `features/auth/passkeys/RemovePasskeyDialog.tsx`
 - **Sign-in button:** `features/auth/passkeys/PasskeySignInButton.tsx`, with `features/auth/passkeys/usePasskeySignIn.ts`
 - **Hooks:** `features/auth/passkeys/usePasskeySupport.ts` (whether this address and browser can use passkeys)
+- **State machine:** `features/auth/lib/passkeysMachine.ts` (adding, removing, signing in again)
 - **Lib:** `features/auth/lib/passkeyMessages.ts`
 - **Convex:** `convex/passkeys.ts` (list, add, remove, start a sign-in), `convex/lib/passkeys.ts` (domain, origin, 10-minute limit), `convex/auth.ts`, `convex/users.ts` (`onPasskeySignIn`)
 - **Tables:** in the `authPasskey` component
@@ -107,7 +112,7 @@ The sidebar, mobile sheet, page title, theme and user menu, and the eye button t
 - **Layout:** `app/layout.tsx`, `app/(main)/layout.tsx`, `app/globals.css`
 - **Shell:** `features/shell/AppSidebar.tsx`, `features/shell/NavUser.tsx`, `features/shell/PageTitle.tsx`, `features/shell/Providers.tsx`, `features/shell/navItems.ts`
 - **Privacy:** `features/privacy/PrivacyContext.tsx`, `features/privacy/PrivacyButton.tsx`, `features/privacy/lib/mask.ts`
-- **Shared:** `components/FormField.tsx`, `components/ui/`, `hooks/use-mobile.ts`, `lib/downloadFile.ts`, `lib/errors.ts`, `lib/utils.ts`
+- **Shared:** `components/FormField.tsx`, `components/ui/`, `hooks/use-mobile.ts`, `hooks/useMachine.ts`, `hooks/useRequest.ts`, `hooks/useLastDefined.ts`, `lib/machine.ts`, `lib/requestMachine.ts`, `lib/downloadFile.ts`, `lib/errors.ts`, `lib/utils.ts`
 - **Convex:** `convex/users.ts` (`viewer`)
 - **Verify:** `portfolio`, `spending` and `transactions` include the sidebar, mobile menu, dark mode and privacy mode
 

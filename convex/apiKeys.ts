@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { action, internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { API_KEY_DISPLAY_LENGTH, API_KEY_PREFIX, apiKeyScope, hashApiKey } from "./lib/apiKeys";
+import { API_KEY_DISPLAY_LENGTH, API_KEY_PREFIX, apiKeyScope, apiKeyStatus, hashApiKey } from "./lib/apiKeys";
 import { requireUser, requireUserInAction } from "./lib/session";
 
 /** Only refresh `lastUsedAt` once per minute to avoid a write on every MCP request. */
@@ -92,7 +92,7 @@ export const revokeApiKey = mutation({
     const userId = await requireUser(ctx);
     const key = await ctx.db.get(args.id);
     if (!key || key.userId !== userId) throw new Error("API key not found");
-    if (key.revokedAt === undefined) {
+    if (apiKeyStatus(key) === "active") {
       await ctx.db.patch(args.id, { revokedAt: Date.now() });
     }
     return null;
@@ -111,7 +111,7 @@ export const authenticate = internalMutation({
       .query("apiKeys")
       .withIndex("by_hashedKey", (q) => q.eq("hashedKey", args.hashedKey))
       .unique();
-    if (!key || key.revokedAt !== undefined) return null;
+    if (!key || apiKeyStatus(key) === "revoked") return null;
     const now = Date.now();
     if (key.lastUsedAt === undefined || now - key.lastUsedAt > LAST_USED_WRITE_INTERVAL_MS) {
       await ctx.db.patch(key._id, { lastUsedAt: now });

@@ -13,14 +13,18 @@ import { usePrice } from "./usePrice";
 export function usePortfolioViewModel() {
   const price = usePrice();
   const summary = useQuery(api.transactions.getPortfolioSummary);
-  const transactions = useQuery(api.transactions.listTransactions) ?? [];
+  const loaded = useQuery(api.transactions.listTransactions);
+  const transactions = loaded ?? [];
 
   return {
     price,
     summary,
     metrics: summary && price.effectivePrice !== null ? deriveMetrics(summary, price.effectivePrice) : null,
     transactions,
-    unitsHeld: computeTotalUnits(transactions),
+    tableStatus:
+      loaded === undefined ? ("loading" as const) : loaded.length === 0 ? ("empty" as const) : ("ready" as const),
+    /** Null until the trades have loaded. */
+    unitsHeld: loaded === undefined ? null : computeTotalUnits(loaded),
     canExport: transactions.length > 0,
     exportCsv: () => downloadCsv(`cspx-transactions-${todayUtc()}.csv`, exportToCsv(transactions)),
   };

@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 import { useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useLastDefined } from "@/hooks/useLastDefined";
 import { api } from "@/convex/_generated/api";
 import { createMask } from "@/features/privacy/lib/mask";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
@@ -24,7 +25,9 @@ const toneIf = (condition: boolean, tone: Tone): Tone | undefined => (condition 
 export function useSpendingViewModel() {
   const [selectedMonth, setMonth] = useState<string>();
   const [range, setRange] = useState<ChartRange>("12m");
-  const data = useQuery(api.statements.spendingDashboard, selectedMonth ? { month: selectedMonth } : {});
+  const result = useQuery(api.statements.spendingDashboard, selectedMonth ? { month: selectedMonth } : {});
+  // Keep the last month on screen while the next one loads.
+  const data = useLastDefined(result ?? undefined);
   const { isPrivate } = usePrivacy();
   const isMobile = useIsMobile();
 
@@ -50,8 +53,10 @@ export function useSpendingViewModel() {
 
   return {
     status: data.hasStatements ? ("ready" as const) : ("empty" as const),
+    /** The figures on screen are from before the last month change. The new ones are loading. */
+    isRefreshing: result === undefined,
     month: {
-      value: month,
+      value: selectedMonth ?? month,
       options: data.months.map((value) => ({ value, label: monthLabel(value, true) })),
       set: setMonth,
     },

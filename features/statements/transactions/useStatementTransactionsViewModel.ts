@@ -1,13 +1,15 @@
 "use client";
 
 import { useConvex, useQuery } from "convex/react";
-import { useState } from "react";
+import { ConvexError } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import { createMask } from "@/features/privacy/lib/mask";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import { dayLabel, FLAG_LABELS, formatSgd } from "@/features/statements/lib/format";
 import { toRowView } from "@/features/statements/lib/rowView";
 import { CATEGORIES, type Category } from "@/features/statements/lib/schema";
+import { useLastDefined } from "@/hooks/useLastDefined";
+import { useRequest } from "@/hooks/useRequest";
 import { downloadCsv } from "@/lib/downloadFile";
 import {
   categoryOptions,
@@ -19,8 +21,9 @@ import {
   statementView,
   transactionsCsv,
 } from "./transactionsView";
-import { useRowActions } from "./useRowActions";
-import { useTransactionFilters, type SortKey } from "./useTransactionFilters";
+import type { SortKey } from "./filterState";
+import { useRowActions, type Notice } from "./useRowActions";
+import { useTransactionFilters } from "./useTransactionFilters";
 
 /** The loaded view model. Components take the part they show, for example `TransactionsView["pager"]`. */
 export type TransactionsView = Extract<ReturnType<typeof useStatementTransactionsViewModel>, { rows: unknown }>;
@@ -31,18 +34,17 @@ export function useStatementTransactionsViewModel() {
   const mask = createMask(usePrivacy().isPrivate);
   const actions = useRowActions();
   // A new filter, sort or page starts with nothing selected.
-  const { args, page, goTo, toggleSort, ...filters } = useTransactionFilters(() => actions.setSelected([]));
+  const { args, page, goTo, toggleSort, ...filters } = useTransactionFilters(actions.clearSelected);
+
+  const exporting = useRequest();
 
   const result = useQuery(api.statements.transactions, { ...args, page });
   // Keep the last result on screen while the next filter or page loads.
-  const [last, setLast] = useState(result);
-  if (result !== undefined && result !== last) setLast(result);
-  const data = result ?? last;
+  const data = useLastDefined(result ?? undefined);
   if (!data) return { status: "loading" as const };
 
   const money = (cents: number) => mask.sgd(formatSgd(cents));
   const { sort } = filters;
-  const { selected, setSelected } = actions;
 
   const rows = data.rows.map((row) => ({
     ...toRowView(row, money),
@@ -56,17 +58,22 @@ export function useStatementTransactionsViewModel() {
       label: FLAG_LABELS[flag],
       dismiss: () => actions.dismissFlag(row.id, flag),
     })),
-    isSelected: selected.includes(row.id),
+    isSelected: actions.selected.includes(row.id),
     toggleSelected: () => actions.toggleSelected(row.id),
     /** Each opened category menu starts with "apply to merchant" unticked. */
     onCategoryMenu: (open: boolean) => open && actions.setApplyToMerchant(false),
     chooseCategory: (category: Category) => actions.chooseCategory(row, category),
     toggleExcluded: () => actions.setExcluded(row.id, !row.excluded),
   }));
-  const allSelected = rows.length > 0 && rows.every((row) => row.isSelected);
+  // Only what is on the page counts: a ticked row can leave it, for example once its last flag is dismissed.
+  const selectedIds = rows.filter((row) => row.isSelected).map((row) => row.id);
+  const allSelected = rows.length > 0 && selectedIds.length === rows.length;
+  const notice: Notice | null = exporting.error === null ? actions.notice : { kind: "error", text: exporting.error };
 
   return {
     status: data.hasStatements ? ("ready" as const) : ("empty" as const),
+    /** The rows on screen are from before the last filter, sort or page. The new ones are loading. */
+    isRefreshing: result === undefined,
     subtitle: data.statement
       ? "Every row of one statement, payments and refunds included."
       : `Outgoing from ${plural(data.cards.length, "card")}. Payments and refunds are left out.`,
@@ -99,22 +106,26 @@ export function useStatementTransactionsViewModel() {
       applyToMerchant: actions.applyToMerchant,
       setApplyToMerchant: actions.setApplyToMerchant,
     },
-    notice: actions.notice,
-    dismissNotice: actions.dismissNotice,
+    notice,
+    dismissNotice: () => {
+      exporting.dismissError();
+      actions.dismissNotice();
+    },
 
     selection: {
       allSelected,
-      toggleAll: () => setSelected(allSelected ? [] : rows.map((row) => row.id)),
+      toggleAll: () => actions.select(allSelected ? [] : rows.map((row) => row.id)),
     },
     bulk: {
-      count: selected.length,
-      label: `${plural(selected.length, "row")} selected`,
+      count: selectedIds.length,
+      label: `${plural(selectedIds.length, "row")} selected`,
       category: actions.bulkCategory as string,
       categoryOptions: categoryOptions("Set category…"),
       setCategory: (category: string) => actions.setBulkCategory(category as Category | ""),
-      canApply: actions.bulkCategory !== "",
-      apply: actions.applyBulkCategory,
-      clear: () => setSelected([]),
+      applying: actions.applyingBulk,
+      canApply: actions.canApplyBulk,
+      apply: () => void actions.applyBulkCategory(selectedIds),
+      clear: actions.clearSelected,
     },
 
     pager: {
@@ -126,9 +137,12 @@ export function useStatementTransactionsViewModel() {
       next: () => goTo(data.page + 1),
     },
 
-    exportCsv: async () => {
-      const all = await convex.query(api.statements.exportTransactions, args);
-      if (all) downloadCsv(exportFilename(data, args), transactionsCsv(all));
-    },
+    exporting: exporting.running,
+    exportCsv: () =>
+      void exporting.run(async () => {
+        const all = await convex.query(api.statements.exportTransactions, args);
+        if (!all) throw new ConvexError("You're signed out. Sign in again to export.");
+        downloadCsv(exportFilename(data, args), transactionsCsv(all));
+      }),
   };
 }

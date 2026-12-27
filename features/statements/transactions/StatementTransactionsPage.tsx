@@ -4,7 +4,9 @@ import { Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PrivacyButton } from "@/features/privacy/PrivacyButton";
+import { REFRESHING } from "@/features/statements/components/refreshing";
 import { NoStatements } from "@/features/statements/components/NoStatements";
+import { cn } from "@/lib/utils";
 import { BulkBar } from "./BulkBar";
 import { Filters } from "./Filters";
 import { Kpis } from "./Kpis";
@@ -34,9 +36,9 @@ export function StatementTransactionsPage() {
         </div>
         <div className="flex items-center gap-2 max-md:ml-auto">
           <PrivacyButton />
-          <Button variant="outline" size="sm" onClick={vm.exportCsv}>
+          <Button variant="outline" size="sm" onClick={vm.exportCsv} disabled={vm.exporting}>
             <Download className="mr-1 h-4 w-4" />
-            Export CSV
+            {vm.exporting ? "Exporting…" : "Export CSV"}
           </Button>
         </div>
       </div>
@@ -48,8 +50,11 @@ export function StatementTransactionsPage() {
         <span className="font-semibold tabular-nums">{vm.summary.total}</span>
       </div>
       {vm.notice && (
-        <div role="status" className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
-          {vm.notice}
+        <div
+          role={vm.notice.kind === "error" ? "alert" : "status"}
+          className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+        >
+          <span className={cn(vm.notice.kind === "error" && "text-destructive")}>{vm.notice.text}</span>
           <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={vm.dismissNotice}>
             <X />
           </Button>
@@ -69,7 +74,7 @@ export function StatementTransactionsPage() {
           </CardHeader>
         </Card>
       ) : (
-        <>
+        <div aria-busy={vm.isRefreshing || undefined} className={cn("space-y-4", REFRESHING)}>
           <TransactionsTable
             rows={vm.rows}
             selection={vm.selection}
@@ -78,7 +83,7 @@ export function StatementTransactionsPage() {
           />
           <TransactionsList rows={vm.rows} categoryMenu={vm.categoryMenu} />
           <Pager pager={vm.pager} />
-        </>
+        </div>
       )}
     </div>
   );

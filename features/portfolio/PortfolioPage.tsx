@@ -30,7 +30,7 @@ export function PortfolioPage() {
         </div>
       </div>
 
-      <TransactionTable transactions={vm.transactions} />
+      <TransactionTable status={vm.tableStatus} transactions={vm.transactions} />
     </div>
   );
 }

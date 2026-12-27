@@ -27,6 +27,8 @@ export function ImportDialog() {
             ref={fileRef}
             type="file"
             accept=".csv"
+            disabled={vm.importing}
+            onClick={vm.beforeChoosing}
             onChange={vm.readFile}
             className="block w-full text-sm text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-input file:text-sm file:bg-background file:cursor-pointer"
           />
@@ -58,7 +60,7 @@ export function ImportDialog() {
             </div>
           )}
 
-          <Button onClick={vm.importFile} disabled={!vm.canImport} className="w-full">
+          <Button onClick={() => void vm.importFile()} disabled={!vm.canImport} className="w-full">
             {vm.importing ? "Importing..." : `Import ${vm.validCount} Transaction${vm.validCount !== 1 ? "s" : ""}`}
           </Button>
         </div>

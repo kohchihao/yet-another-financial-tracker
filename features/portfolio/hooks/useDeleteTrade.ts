@@ -1,21 +1,34 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { deleteTradeMachine } from "@/features/portfolio/lib/deleteTradeMachine";
+import { useMachine } from "@/hooks/useMachine";
+import { convexErrorMessage } from "@/lib/errors";
 
 /** Deleting one trade, after a confirmation. */
 export function useDeleteTrade(id: Id<"transactions">) {
-  const [confirming, setConfirming] = useState(false);
+  const [state, send] = useMachine(deleteTradeMachine);
   const deleteTransaction = useMutation(api.transactions.deleteTransaction);
   return {
-    confirming,
-    ask: () => setConfirming(true),
-    cancel: () => setConfirming(false),
-    confirm: async () => {
-      await deleteTransaction({ id });
-      setConfirming(false);
+    ask: () => void send({ type: "asked" }),
+    dialog: {
+      open: state.status !== "closed",
+      deleting: state.status === "deleting",
+      error: state.status === "confirming" ? state.error : null,
+      cancel: () => void send({ type: "cancelled" }),
+      confirm: async () => {
+        if (!send({ type: "confirmed" })) return;
+        try {
+          await deleteTransaction({ id });
+          send({ type: "deleted" });
+        } catch (error) {
+          send({ type: "deleteFailed", error: convexErrorMessage(error) });
+        }
+      },
     },
   };
 }
+
+export type DeleteTradeDialog = ReturnType<typeof useDeleteTrade>["dialog"];

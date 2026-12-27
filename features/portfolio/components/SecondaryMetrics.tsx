@@ -1,4 +1,4 @@
-import type { PriceState } from "@/features/portfolio/hooks/usePrice";
+import type { PriceView } from "@/features/portfolio/hooks/usePrice";
 import { formatUnits, formatUSD, type Metrics, type PortfolioSummary } from "@/features/portfolio/lib/calculations";
 import { createMask } from "@/features/privacy/lib/mask";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
@@ -6,7 +6,7 @@ import { MetricCard } from "./MetricCard";
 import { PriceCard } from "./PriceCard";
 
 interface SecondaryMetricsProps {
-  price: PriceState;
+  price: PriceView;
   summary: PortfolioSummary | undefined;
   metrics: Metrics | null;
 }
@@ -19,7 +19,7 @@ export function SecondaryMetrics({ price, summary, metrics }: SecondaryMetricsPr
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="col-span-2 sm:col-span-1">
-        <PriceCard priceState={price} />
+        <PriceCard price={price} />
       </div>
       <MetricCard
         className="sm:col-span-1"
