@@ -4,11 +4,11 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { addCardMachine, type CardForm } from "@/features/statements/lib/addCardMachine";
 import { cardName } from "@/features/statements/lib/format";
+import { renameCardMachine } from "@/features/statements/lib/renameCardMachine";
+import { useMachine } from "@/hooks/useMachine";
 import { convexErrorMessage } from "@/lib/errors";
-
-const EMPTY_FORM = { issuer: "", product: "", last4: "", label: "" };
-export type CardForm = typeof EMPTY_FORM;
 
 export function useCardsViewModel() {
   const cards = useQuery(api.cards.listCards);
@@ -16,36 +16,38 @@ export function useCardsViewModel() {
   const renameCard = useMutation(api.cards.renameCard);
   const moveCard = useMutation(api.cards.moveCard);
 
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<{ id: Id<"cards">; label: string } | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
+  const [adding, sendAdd] = useMachine(addCardMachine);
+  const [renaming, sendRename] = useMachine(renameCardMachine);
+  // Moves aren't a machine: quick clicks on an arrow should all count, and Convex runs them in order.
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
-    setFormError(null);
+    if (!sendAdd({ type: "submitted" })) return;
     try {
-      const result = await addCard(form);
-      if (result.ok) setForm(EMPTY_FORM);
-      else setFormError(result.error);
+      const result = await addCard(adding.form);
+      sendAdd(result.ok ? { type: "added" } : { type: "addFailed", error: result.error });
     } catch (error) {
-      setFormError(convexErrorMessage(error));
-    } finally {
-      setSaving(false);
+      sendAdd({ type: "addFailed", error: convexErrorMessage(error) });
     }
   }
 
   async function saveLabel() {
-    if (!editing) return;
+    if (renaming.status !== "editing" || !sendRename({ type: "submitted" })) return;
     try {
-      const result = await renameCard(editing);
-      if (!result.ok) return setEditError(result.error);
-      setEditing(null);
-      setEditError(null);
+      const result = await renameCard({ id: renaming.id, label: renaming.label });
+      sendRename(result.ok ? { type: "renamed" } : { type: "renameFailed", error: result.error });
     } catch (error) {
-      setEditError(convexErrorMessage(error));
+      sendRename({ type: "renameFailed", error: convexErrorMessage(error) });
+    }
+  }
+
+  async function move(id: Id<"cards">, direction: "up" | "down") {
+    setMoveError(null);
+    try {
+      await moveCard({ id, direction });
+    } catch (error) {
+      setMoveError(convexErrorMessage(error));
     }
   }
 
@@ -56,27 +58,23 @@ export function useCardsViewModel() {
       description: cardName({ label: `${card.issuer} ${card.product}`, last4: card.last4 }),
       canMoveUp: i > 0,
       canMoveDown: i < all.length - 1,
-      moveUp: () => moveCard({ id: card._id, direction: "up" }),
-      moveDown: () => moveCard({ id: card._id, direction: "down" }),
-      isEditing: editing?.id === card._id,
-      startEdit: () => {
-        setEditing({ id: card._id, label: card.label });
-        setEditError(null);
-      },
+      moveUp: () => move(card._id, "up"),
+      moveDown: () => move(card._id, "down"),
+      isEditing: renaming.status !== "viewing" && renaming.id === card._id,
+      startEdit: () => void sendRename({ type: "started", id: card._id, label: card.label }),
     })),
-    form,
-    setField: (field: keyof CardForm, value: string) => setForm((f) => ({ ...f, [field]: value })),
-    formError,
-    saving,
-    canSubmit: !saving && Object.values(form).every((v) => v.trim() !== ""),
+    moveError,
+    form: adding.form,
+    setField: (field: keyof CardForm, value: string) => void sendAdd({ type: "changed", change: { [field]: value } }),
+    formError: adding.status === "editing" ? adding.error : null,
+    saving: adding.status === "saving",
+    canSubmit: adding.status === "editing" && Object.values(adding.form).every((v) => v.trim() !== ""),
     submit,
-    editLabel: editing?.label ?? "",
-    setEditLabel: (label: string) => setEditing((e) => (e ? { ...e, label } : e)),
-    editError,
+    editLabel: renaming.status === "viewing" ? "" : renaming.label,
+    setEditLabel: (label: string) => void sendRename({ type: "changed", label }),
+    editError: renaming.status === "editing" ? renaming.error : null,
+    savingLabel: renaming.status === "saving",
     saveLabel,
-    cancelEdit: () => {
-      setEditing(null);
-      setEditError(null);
-    },
+    cancelEdit: () => void sendRename({ type: "cancelled" }),
   };
 }

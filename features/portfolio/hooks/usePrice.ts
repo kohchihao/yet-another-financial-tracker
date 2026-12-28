@@ -1,62 +1,49 @@
 "use client";
 
-import { api } from "@/convex/_generated/api";
-import { errorMessage } from "@/lib/errors";
 import { useAction } from "convex/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { api } from "@/convex/_generated/api";
+import { priceMachine } from "@/features/portfolio/lib/priceMachine";
+import { priceOverrideMachine } from "@/features/portfolio/lib/priceOverrideMachine";
+import { useMachine } from "@/hooks/useMachine";
+import { errorMessage } from "@/lib/errors";
 
-export interface PriceState {
-  fetchedPrice: number | null;
-  overridePrice: number | null;
-  effectivePrice: number | null;
-  fetchedAt: number | null;
-  isLoading: boolean;
-  error: string | null;
-  refresh: () => Promise<void>;
-  setOverride: (price: number | null) => void;
-}
+export type PriceView = ReturnType<typeof usePrice>;
 
-export function usePrice(): PriceState {
-  const fetchAction = useAction(api.prices.fetchCspxPrice);
-
-  const [fetchedPrice, setFetchedPrice] = useState<number | null>(null);
-  const [overridePrice, setOverridePriceState] = useState<number | null>(null);
-  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** The live price, and the one typed over it. */
+export function usePrice() {
+  const [price, sendPrice] = useMachine(priceMachine);
+  const [override, sendOverride] = useMachine(priceOverrideMachine);
+  const fetchPrice = useAction(api.prices.fetchCspxPrice);
 
   const refresh = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+    if (!sendPrice({ type: "requested" })) return;
     try {
-      const result = await fetchAction({});
-      setFetchedPrice(result.priceUSD);
-      setFetchedAt(result.fetchedAt);
+      const { priceUSD, fetchedAt } = await fetchPrice({});
+      sendPrice({ type: "fetched", quote: { priceUSD, fetchedAt } });
     } catch (e) {
-      setError(errorMessage(e, "Failed to fetch price"));
-    } finally {
-      setIsLoading(false);
+      sendPrice({ type: "fetchFailed", error: errorMessage(e, "Failed to fetch price") });
     }
-  }, [fetchAction]);
+  }, [fetchPrice, sendPrice]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
-  const setOverride = useCallback((price: number | null) => {
-    setOverridePriceState(price);
-  }, []);
-
-  const effectivePrice = overridePrice ?? fetchedPrice;
-
+  const isOverridden = override.status === "overridden";
   return {
-    fetchedPrice,
-    overridePrice,
-    effectivePrice,
-    fetchedAt,
-    isLoading,
-    error,
+    /** The price every figure uses. Null until one is known. */
+    effectivePrice: isOverridden ? override.price : (price.last?.priceUSD ?? null),
+    fetchedAt: price.last?.fetchedAt ?? null,
+    isLoading: price.status === "idle" || price.status === "loading",
+    error: price.status === "failed" ? price.error : null,
     refresh,
-    setOverride,
+    override: {
+      isActive: isOverridden,
+      draft: override.draft,
+      type: (draft: string) => void sendOverride({ type: "typed", draft }),
+      apply: () => void sendOverride({ type: "applied" }),
+      clear: () => void sendOverride({ type: "cleared" }),
+    },
   };
 }

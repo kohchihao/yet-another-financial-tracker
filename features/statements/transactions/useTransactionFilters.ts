@@ -1,39 +1,35 @@
 import { useState } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Category } from "@/features/statements/lib/schema";
+import {
+  initialFilterState,
+  NO_FILTERS,
+  withFilters,
+  withSort,
+  withSortToggled,
+  type Filters,
+  type FilterState,
+  type Sort,
+  type SortKey,
+} from "./filterState";
 
-export type Sort = "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
-export type SortKey = "date" | "amount";
-
-const NO_FILTERS = { search: "", month: "", cardId: "", statementId: "", category: "", flaggedOnly: false };
-type Filters = typeof NO_FILTERS;
-
-/** Filters, sort and page. A new filter or sort goes back to page 1; `onChange` runs whenever the rows change. */
+/** Filters, sort and page. `onChange` runs whenever the rows change. */
 export function useTransactionFilters(onChange: () => void) {
-  const [values, setValues] = useState(NO_FILTERS);
-  const [sort, setSort] = useState<Sort>("date_desc");
-  const [page, setPage] = useState(1);
+  const [state, setState] = useState(initialFilterState);
+  const { values, sort, page } = state;
 
-  const goTo = (p: number) => {
-    setPage(p);
+  const update = (change: (state: FilterState) => FilterState) => {
+    setState(change);
     onChange();
   };
-  const filter = (patch: Partial<Filters>) => {
-    setValues((f) => ({ ...f, ...patch }));
-    goTo(1);
-  };
-  const sortBy = (value: Sort) => {
-    setSort(value);
-    goTo(1);
-  };
+  const filter = (change: Partial<Filters>) => update((s) => withFilters(s, change));
 
   return {
     page,
-    goTo,
+    goTo: (page: number) => update((s) => ({ ...s, page })),
     sort,
-    setSort: sortBy,
-    /** Header click: newest/largest first, then flips. */
-    toggleSort: (key: SortKey) => sortBy(sort === `${key}_desc` ? `${key}_asc` : `${key}_desc`),
+    setSort: (sort: Sort) => update((s) => withSort(s, sort)),
+    toggleSort: (key: SortKey) => update((s) => withSortToggled(s, key)),
     /** For the queries: unset filters are left out. */
     args: {
       month: values.month || undefined,
@@ -46,10 +42,9 @@ export function useTransactionFilters(onChange: () => void) {
     },
     values,
     setSearch: (search: string) => filter({ search }),
-    // A statement already is one card and period, so it and Month/Card replace each other.
-    setMonth: (month: string) => filter({ month, statementId: "" }),
-    setCard: (cardId: string) => filter({ cardId, statementId: "" }),
-    setStatement: (statementId: string) => filter({ statementId, month: "", cardId: "" }),
+    setMonth: (month: string) => filter({ month }),
+    setCard: (cardId: string) => filter({ cardId }),
+    setStatement: (statementId: string) => filter({ statementId }),
     setCategory: (category: string) => filter({ category }),
     setFlaggedOnly: (flaggedOnly: boolean) => filter({ flaggedOnly }),
     clear: () => filter(NO_FILTERS),

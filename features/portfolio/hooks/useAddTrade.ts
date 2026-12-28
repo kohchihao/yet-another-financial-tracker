@@ -1,41 +1,38 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { exceedsHoldings, type TradeType } from "@/features/portfolio/lib/trades";
+import { addTradeMachine, emptyTradeForm, type TradeForm } from "@/features/portfolio/lib/addTradeMachine";
+import { exceedsHoldings } from "@/features/portfolio/lib/trades";
+import { useLastDefined } from "@/hooks/useLastDefined";
+import { useMachine } from "@/hooks/useMachine";
 import { todayUtc } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 
-const emptyForm = () => ({ type: "BUY" as TradeType, date: todayUtc(), price: "", units: "", cost: "" });
-type Form = ReturnType<typeof emptyForm>;
-
-/** The Add Transaction form. `unitsHeld` limits a sell. */
-export function useAddTrade(unitsHeld: number) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(emptyForm);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** The Add Transaction form. `unitsHeld` limits a sell; null means the trades haven't loaded, so only the server checks. */
+export function useAddTrade(unitsHeld: number | null) {
+  const [state, send] = useMachine(addTradeMachine);
   const addBuy = useMutation(api.transactions.addBuyTransaction);
   const addSell = useMutation(api.transactions.addSellTransaction);
+
+  // While the sheet slides out it still shows what was typed.
+  const shown = useLastDefined(state.status === "closed" ? undefined : state);
+  const form = shown?.form ?? emptyTradeForm("");
 
   // Text that isn't a number counts as 0.
   const units = parseFloat(form.units) || 0;
   const transactionCostUSD = parseFloat(form.cost) || 0;
   const investedCapital = (parseFloat(form.price) || 0) * units;
-  const sellExceedsHoldings = form.type === "SELL" && units > 0 && exceedsHoldings(units, unitsHeld);
+  const oversell =
+    form.type === "SELL" && units > 0 && unitsHeld !== null && exceedsHoldings(units, unitsHeld)
+      ? { held: unitsHeld.toFixed(4), selling: units.toFixed(4) }
+      : null;
   const isComplete = form.date !== "" && form.price !== "" && form.units !== "";
-
-  function reset() {
-    setForm(emptyForm());
-    setError(null);
-  }
+  const canSubmit = state.status === "editing" && isComplete && !oversell;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isComplete || sellExceedsHoldings) return;
-    setSubmitting(true);
-    setError(null);
+    if (!canSubmit || !send({ type: "submitted" })) return;
     try {
       const add = form.type === "BUY" ? addBuy : addSell;
       await add({
@@ -44,31 +41,25 @@ export function useAddTrade(unitsHeld: number) {
         units: parseFloat(form.units),
         transactionCostUSD,
       });
-      setOpen(false);
-      reset();
+      send({ type: "saved" });
     } catch (e) {
-      setError(errorMessage(e, "Failed to save transaction"));
-    } finally {
-      setSubmitting(false);
+      send({ type: "saveFailed", error: errorMessage(e, "Failed to save transaction") });
     }
   }
 
   return {
-    open,
-    /** Closing clears the form. */
-    setOpen: (next: boolean) => {
-      setOpen(next);
-      if (!next) reset();
-    },
+    open: state.status !== "closed",
+    setOpen: (next: boolean) => void send(next ? { type: "opened", today: todayUtc() } : { type: "closed" }),
     form,
-    setField: <K extends keyof Form>(field: K, value: Form[K]) => setForm((f) => ({ ...f, [field]: value })),
+    setField: <K extends keyof TradeForm>(field: K, value: TradeForm[K]) =>
+      void send({ type: "changed", change: { [field]: value } }),
     investedCapital,
     totalOutput: investedCapital + transactionCostUSD,
     /** Set when selling more than is held. */
-    oversell: sellExceedsHoldings ? { held: unitsHeld.toFixed(4), selling: units.toFixed(4) } : null,
-    error,
-    submitting,
-    canSubmit: !submitting && !sellExceedsHoldings && isComplete,
+    oversell,
+    error: shown?.status === "editing" ? shown.error : null,
+    submitting: shown?.status === "saving",
+    canSubmit,
     submit,
   };
 }

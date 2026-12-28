@@ -49,7 +49,7 @@ export function TransactionRow({ trade }: { trade: Doc<"transactions"> }) {
         </TableCell>
       </TableRow>
 
-      <DeleteConfirmDialog open={deletion.confirming} onCancel={deletion.cancel} onConfirm={deletion.confirm} />
+      <DeleteConfirmDialog {...deletion.dialog} />
     </>
   );
 }

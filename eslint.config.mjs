@@ -28,6 +28,20 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // open, saving, busy… as separate booleans is how a state machine starts out hidden.
+    files: ["features/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.name='useState'][arguments.0.raw=/^(true|false)$/]",
+          message:
+            "Put open/saving/busy in a machine (AGENTS.md, State machines). For a plain on/off setting, disable this line and say so.",
+        },
+      ],
+    },
+  },
+  {
     // *Page, dialog and card components only render.
     files: ["features/{portfolio,statements,mcp}/**/*.tsx"],
     rules: {

@@ -2,44 +2,40 @@
 
 import { Button } from "@/components/ui/button";
 import { useOauth, useSignInWithGithub } from "@convex-dev/auth/methods/github/react";
-import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { githubFlowMessage } from "@/features/auth/lib/githubSignInError";
+import { useRequest } from "@/hooks/useRequest";
 
 export function SignInButton() {
   const { signIn } = useSignInWithGithub(api.auth);
   const { flowError } = useOauth();
-  const [githubError, setGithubError] = useState<string | null>(null);
+  // Going to GitHub leaves the page, so a request that succeeds has nothing left to show.
+  const request = useRequest(() => "Couldn't start GitHub sign-in. Please try again.");
 
   return (
     <div className="grid gap-3">
-      {flowError !== null && (
+      {flowError !== null && request.error === null && (
         <p role="alert">
           <strong>{githubFlowMessage(flowError)}</strong>
         </p>
       )}
-      {githubError !== null && (
+      {request.error !== null && (
         <p role="alert">
-          <strong>{githubError}</strong>
+          <strong>{request.error}</strong>
         </p>
       )}
       <Button
         variant="outline"
         className="w-full"
-        onClick={async () => {
-          setGithubError(null);
-          const result = await signIn();
-          if (result.status === "redirect") return;
-          switch (result.userError.error) {
-            case "OTHER_ERROR":
-              console.error("GitHub sign-in failed to start:", result.userError.cause);
-              setGithubError("Couldn't start GitHub sign-in. Please try again.");
-              return;
-            default:
-              result.userError.error satisfies never;
-              setGithubError(`Unknown error: ` + result.userError.error);
-          }
-        }}
+        disabled={request.running}
+        onClick={() =>
+          void request.run(async () => {
+            const result = await signIn();
+            if (result.status === "redirect") return;
+            console.error("GitHub sign-in failed to start:", result.userError.cause);
+            throw result.userError;
+          })
+        }
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" className="size-4">
           <path
@@ -47,7 +43,7 @@ export function SignInButton() {
             fill="currentColor"
           />
         </svg>
-        Sign in with GitHub
+        {request.running ? "Opening GitHub…" : "Sign in with GitHub"}
       </Button>
     </div>
   );

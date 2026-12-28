@@ -19,9 +19,9 @@ export function BulkBar({ bulk }: { bulk: TransactionsView["bulk"] }) {
         active={false}
       />
       <Button size="sm" onClick={bulk.apply} disabled={!bulk.canApply}>
-        Apply
+        {bulk.applying ? "Applying…" : "Apply"}
       </Button>
-      <Button size="sm" variant="ghost" onClick={bulk.clear}>
+      <Button size="sm" variant="ghost" onClick={bulk.clear} disabled={bulk.applying}>
         Clear
       </Button>
     </div>

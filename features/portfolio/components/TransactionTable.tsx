@@ -3,11 +3,15 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { TransactionRow } from "./TransactionRow";
 
 interface TransactionTableProps {
+  status: "loading" | "empty" | "ready";
   transactions: Doc<"transactions">[];
 }
 
-export function TransactionTable({ transactions }: TransactionTableProps) {
-  if (transactions.length === 0) {
+export function TransactionTable({ status, transactions }: TransactionTableProps) {
+  if (status === "loading") {
+    return <div className="text-center py-12 text-sm text-muted-foreground">Loading…</div>;
+  }
+  if (status === "empty") {
     return (
       <div className="text-center py-12 text-sm text-muted-foreground">No transactions yet. Add your first trade.</div>
     );

@@ -13,7 +13,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { CopyButton } from "./CopyButton";
 import { KeyList } from "./KeyList";
-import { useApiKeysViewModel, type KeyScope } from "./useApiKeysViewModel";
+import type { KeyScope } from "./lib/createKeyMachine";
+import { useApiKeysViewModel } from "./useApiKeysViewModel";
 
 /**
  * Manage personal API keys for the MCP endpoint (/api/mcp).
@@ -80,11 +81,20 @@ export function ApiKeysDialog() {
               </Button>
             </form>
           )}
-          {vm.error && <p className="text-xs text-destructive">{vm.error}</p>}
+          {vm.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {vm.error}
+            </p>
+          )}
 
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">Your keys</p>
-            <KeyList keys={vm.keys} />
+            <KeyList keys={vm.keys} revoking={vm.revoking} />
+            {vm.revokeError && (
+              <p role="alert" className="text-xs text-destructive">
+                {vm.revokeError}
+              </p>
+            )}
           </div>
         </div>
       </DialogContent>

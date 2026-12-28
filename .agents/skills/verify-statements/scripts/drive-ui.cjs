@@ -954,7 +954,13 @@ async function portfolio({ page, phone }) {
   await phone.getByRole("button", { name: "Cancel" }).click();
   await phone.getByRole("alertdialog").waitFor({ state: "hidden" });
   check("cancel keeps the trade", (await rows(phone).count()) === 5);
+  await page.context().setOffline(true);
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Deleting…" }).waitFor();
+  await page.keyboard.press("Escape");
+  check("a delete on its way can't be sent twice or cancelled",
+    (await page.getByRole("button", { name: "Deleting…" }).isDisabled()) && (await page.getByRole("button", { name: "Cancel" }).isDisabled()));
+  await page.context().setOffline(false);
   await page.getByRole("alertdialog").waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.querySelectorAll("main tbody tr").length === 4);
   check("confirm deletes the trade", true);
@@ -973,9 +979,9 @@ async function portfolio({ page, phone }) {
   await input.fill("710");
   await page.keyboard.press("Enter");
   await page.getByText("$710.00").first().waitFor();
-  // Known bug, kept as is: Escape empties the box, but the blur that follows applies the old value again.
   await page.keyboard.press("Escape");
-  check("Escape empties the override box", (await input.inputValue()) === "");
+  await page.getByText("override", { exact: true }).waitFor({ state: "detached" });
+  check("Escape clears the override, and the blur that follows doesn't bring it back", (await input.inputValue()) === "");
   await page.getByRole("button", { name: "Refresh price" }).click();
 
   // 8. Privacy mode, a loss, then dark mode.

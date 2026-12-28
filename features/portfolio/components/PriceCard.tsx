@@ -1,35 +1,19 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RefreshCw } from "lucide-react";
 import { formatUSD } from "@/features/portfolio/lib/calculations";
-import type { PriceState } from "@/features/portfolio/hooks/usePrice";
+import type { PriceView } from "@/features/portfolio/hooks/usePrice";
 
-interface PriceCardProps {
-  priceState: PriceState;
-}
-
-export function PriceCard({ priceState }: PriceCardProps) {
-  const { effectivePrice, fetchedAt, isLoading, error, refresh, setOverride, overridePrice } = priceState;
-
-  const [inputValue, setInputValue] = useState("");
+export function PriceCard({ price }: { price: PriceView }) {
+  const { effectivePrice, fetchedAt, isLoading, error, refresh, override } = price;
   const inputRef = useRef<HTMLInputElement>(null);
 
-  function applyOverride() {
-    const parsed = parseFloat(inputValue);
-    if (!isNaN(parsed) && parsed > 0) {
-      setOverride(parsed);
-    } else if (inputValue === "") {
-      setOverride(null);
-    }
-  }
-
   function clearOverride() {
-    setInputValue("");
-    setOverride(null);
+    override.clear();
     inputRef.current?.blur();
   }
 
@@ -42,7 +26,7 @@ export function PriceCard({ priceState }: PriceCardProps) {
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            onClick={refresh}
+            onClick={() => void refresh()}
             disabled={isLoading}
             aria-label="Refresh price"
           >
@@ -53,7 +37,7 @@ export function PriceCard({ priceState }: PriceCardProps) {
       <CardContent className="space-y-2">
         <div className="text-2xl font-bold tabular-nums">
           {effectivePrice !== null ? formatUSD(effectivePrice) : "—"}
-          {overridePrice !== null && (
+          {override.isActive && (
             <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">override</span>
           )}
         </div>
@@ -67,16 +51,16 @@ export function PriceCard({ priceState }: PriceCardProps) {
             type="text"
             inputMode="decimal"
             placeholder="Override price..."
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onBlur={applyOverride}
+            value={override.draft}
+            onChange={(e) => override.type(e.target.value)}
+            onBlur={override.apply}
             onKeyDown={(e) => {
-              if (e.key === "Enter") applyOverride();
+              if (e.key === "Enter") override.apply();
               if (e.key === "Escape") clearOverride();
             }}
             className="h-7 text-sm"
           />
-          {overridePrice !== null && (
+          {override.isActive && (
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={clearOverride}>
               Clear
             </Button>

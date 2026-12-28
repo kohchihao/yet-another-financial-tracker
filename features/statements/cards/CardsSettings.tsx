@@ -5,7 +5,8 @@ import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useCardsViewModel, type CardForm } from "./useCardsViewModel";
+import type { CardForm } from "@/features/statements/lib/addCardMachine";
+import { useCardsViewModel } from "./useCardsViewModel";
 
 const FIELDS: { field: keyof CardForm; label: string; placeholder: string; inputMode?: "numeric" }[] = [
   { field: "issuer", label: "Issuer", placeholder: "UOB" },
@@ -83,13 +84,17 @@ export function CardsSettings() {
                         className="min-w-0 flex-1"
                         autoFocus
                       />
-                      <Button type="submit" size="sm">
-                        Save
+                      <Button type="submit" size="sm" disabled={vm.savingLabel}>
+                        {vm.savingLabel ? "Saving…" : "Save"}
                       </Button>
-                      <Button type="button" size="sm" variant="ghost" onClick={vm.cancelEdit}>
+                      <Button type="button" size="sm" variant="ghost" disabled={vm.savingLabel} onClick={vm.cancelEdit}>
                         Cancel
                       </Button>
-                      {vm.editError && <p className="w-full text-xs text-destructive">{vm.editError}</p>}
+                      {vm.editError && (
+                        <p role="alert" className="w-full text-xs text-destructive">
+                          {vm.editError}
+                        </p>
+                      )}
                     </form>
                   ) : (
                     <>
@@ -128,6 +133,11 @@ export function CardsSettings() {
                 </li>
               ))}
             </ul>
+          )}
+          {vm.moveError && (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {vm.moveError}
+            </p>
           )}
         </CardContent>
       </Card>

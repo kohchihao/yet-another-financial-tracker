@@ -11,6 +11,10 @@ export function apiKeyScope(key: Pick<Doc<"apiKeys">, "scope">): "read" | "write
   return key.scope ?? "write";
 }
 
+/** A key is active until it is revoked, which can't be undone. */
+export const apiKeyStatus = (key: Pick<Doc<"apiKeys">, "revokedAt">): "active" | "revoked" =>
+  key.revokedAt === undefined ? "active" : "revoked";
+
 /** Hex-encoded SHA-256 of the raw key. Only this hash is persisted. */
 export async function hashApiKey(rawKey: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawKey));

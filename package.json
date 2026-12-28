@@ -14,6 +14,7 @@
     "check": "run-p --print-label typecheck lint format:check test",
     "check:images": "bash scripts/check-image-size.sh",
     "docs:mcp": "UPDATE_MCP_DOCS=1 vitest run convex/mcp.test.ts -t docs/mcp-tools.md",
+    "docs:machines": "UPDATE_MACHINE_DOCS=1 vitest run docs/stateMachines.test.ts",
     "deploy:convex": "convex deploy",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

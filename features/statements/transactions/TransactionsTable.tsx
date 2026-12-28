@@ -6,7 +6,7 @@ import { amountClass } from "./amountClass";
 import { CategoryMenu } from "./CategoryMenu";
 import { RowFlags } from "./RowFlags";
 import { RowMenu } from "./RowMenu";
-import type { SortKey } from "./useTransactionFilters";
+import type { SortKey } from "./filterState";
 import type { TransactionsView } from "./useStatementTransactionsViewModel";
 
 type Props = Pick<TransactionsView, "rows" | "selection" | "sorting" | "categoryMenu">;

@@ -4,7 +4,7 @@ import { toCsv } from "@/features/statements/lib/csv";
 import { cardName, monthLabel, periodLabel } from "@/features/statements/lib/format";
 import { toCsvCells } from "@/features/statements/lib/rowView";
 import { CATEGORIES, type RowKind } from "@/features/statements/lib/schema";
-import type { Sort } from "./useTransactionFilters";
+import type { Sort } from "./filterState";
 
 // Text for the Transactions page, worked out from the query result. No state.
 

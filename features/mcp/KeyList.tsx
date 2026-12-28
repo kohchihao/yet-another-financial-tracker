@@ -2,8 +2,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ApiKeyView } from "./useApiKeysViewModel";
 
-/** The user's keys, newest first. `keys` is undefined while loading. */
-export function KeyList({ keys }: { keys: ApiKeyView[] | undefined }) {
+/** The user's keys, newest first. `keys` is undefined while loading; `revoking` is set while one is being revoked. */
+export function KeyList({ keys, revoking }: { keys: ApiKeyView[] | undefined; revoking: boolean }) {
   if (keys === undefined) return <p className="text-xs text-muted-foreground">Loading…</p>;
   if (keys.length === 0) return <p className="text-xs text-muted-foreground">No keys yet.</p>;
   return (
@@ -27,7 +27,8 @@ export function KeyList({ keys }: { keys: ApiKeyView[] | undefined }) {
               variant="ghost"
               size="sm"
               className="text-destructive"
-              onClick={() => void key.revoke()}
+              disabled={revoking}
+              onClick={key.revoke}
             >
               Revoke
             </Button>
