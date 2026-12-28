@@ -28,7 +28,8 @@ export function addMonths(month: string, delta: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
-export const isOutgoing = (row: SpendRow) => !row.excluded && isOutgoingKind(row.kind);
+/** Counts as spending. Every total uses this, so payments, refunds and cashback are left out like excluded rows. */
+export const isOutgoing = (row: Pick<SpendRow, "kind" | "excluded">) => !row.excluded && isOutgoingKind(row.kind);
 
 /** Outgoing cents per card for each of `months` (the stacked chart), by transaction month. */
 export function outgoingByCard(rows: SpendRow[], months: string[]) {

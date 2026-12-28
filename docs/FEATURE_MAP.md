@@ -42,7 +42,7 @@ One month of credit card spending in SGD: outgoing, change from the month before
 
 ## Statement transactions
 
-Every outgoing row, 20 per page, with filters, sorting, category changes (one row, a merchant, or the ticked rows), excluding, dismissing flags, and a CSV export of the filtered rows. Picking a statement lists all its rows, payments and refunds too, with its file name, period and totals, to check against the original.
+Every outgoing row, 20 per page, with filters, sorting, category changes (one row, a merchant, or the ticked rows), excluding, dismissing flags, and a CSV export of the filtered rows. Picking a statement lists all its rows, payments and refunds too (marked excluded, never in the total), with its file name, period and totals, to check against the original.
 
 - **Page:** `features/statements/transactions/StatementTransactionsPage.tsx`, with `features/statements/transactions/useStatementTransactionsViewModel.ts`
 - **Hooks:** `features/statements/transactions/useTransactionFilters.ts` with `features/statements/transactions/filterState.ts` (filters, sort, page), `features/statements/transactions/useRowActions.ts` (ticked rows, changes)

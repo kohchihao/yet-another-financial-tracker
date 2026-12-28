@@ -90,7 +90,7 @@ To add or change one: edit the table, give `docs/stateMachines.test.ts` a sample
 | trade | A CSPX buy or sell, in USD. Stored in the `transactions` table; the `/dashboard` page calls it a transaction |
 | statement row | One line of a credit card statement, in SGD cents. Stored in `spendRows`; the `/dashboard/transactions` page calls it a transaction |
 | outgoing | Purchases, fees and interest that aren't excluded. Payments, refunds and cashback never count |
-| excluded | A row the owner left out of every total. It stays in the list |
+| excluded | A row left out of every total: by the owner, or because it is a payment, refund or cashback. It stays in the list. Stored only for the owner's choice; `isOutgoing` decides |
 | flag | A reason to look at a row (`fx_fee`, `new_merchant`, `price_up`, `possible_duplicate`). Worked out on read, never stored; only dismissals are |
 | merchant key | A description cleaned up so rows from one merchant match |
 | merchant rule | The category an agent should use for a merchant key on later imports |

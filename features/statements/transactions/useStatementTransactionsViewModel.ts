@@ -7,7 +7,7 @@ import { createMask } from "@/features/privacy/lib/mask";
 import { usePrivacy } from "@/features/privacy/PrivacyContext";
 import { dayLabel, FLAG_LABELS, formatSgd } from "@/features/statements/lib/format";
 import { toRowView } from "@/features/statements/lib/rowView";
-import { CATEGORIES, type Category } from "@/features/statements/lib/schema";
+import { CATEGORIES, isOutgoingKind, type Category } from "@/features/statements/lib/schema";
 import { useLastDefined } from "@/hooks/useLastDefined";
 import { useRequest } from "@/hooks/useRequest";
 import { downloadCsv } from "@/lib/downloadFile";
@@ -53,6 +53,8 @@ export function useStatementTransactionsViewModel() {
     merchant: row.merchantKey,
     type: KIND_LABELS[row.kind],
     excluded: row.excluded,
+    /** Payments, refunds and cashback are never in a total, so they can't be put back in one. */
+    canExclude: isOutgoingKind(row.kind),
     flags: row.flags.map((flag) => ({
       flag,
       label: FLAG_LABELS[flag],
@@ -75,7 +77,7 @@ export function useStatementTransactionsViewModel() {
     /** The rows on screen are from before the last filter, sort or page. The new ones are loading. */
     isRefreshing: result === undefined,
     subtitle: data.statement
-      ? "Every row of one statement, payments and refunds included."
+      ? "Every row of one statement. Payments and refunds are listed, but left out of the total."
       : `Outgoing from ${plural(data.cards.length, "card")}. Payments and refunds are left out.`,
     /** Set while filtered by one statement. */
     statement: data.statement && statementView(data.statement, money),

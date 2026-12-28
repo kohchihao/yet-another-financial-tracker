@@ -445,7 +445,9 @@ test("transactions by statement: every row of it, with what was imported", async
 
   const one = (await as.query(api.statements.transactions, { statementId: december }))!;
   expect(one.rows.map((r) => r.description)).toEqual(["UNIQLO REFUND", "PAYMENT - THANK YOU", "LATE FEE", "TOAST BOX"]);
-  expect(one).toMatchObject({ total: 4, shownCents: -51722, feesCents: 1308 });
+  expect(one).toMatchObject({ total: 4, shownCents: 2268, feesCents: 1308, pageCents: 2268 });
+  // Payments and refunds are excluded without the owner doing anything.
+  expect(one.rows.map((r) => r.excluded)).toEqual([true, true, false, false]);
   const details = {
     sourceKind: "pdf",
     filename: "dec.pdf",
@@ -453,6 +455,7 @@ test("transactions by statement: every row of it, with what was imported", async
     periodEnd: "2026-12-15",
     printedTotalCents: -51722,
     importedTotalCents: -51722,
+    chargesCents: 2268,
     rowCount: 4,
   };
   expect(one.statement).toEqual(details);
@@ -461,7 +464,7 @@ test("transactions by statement: every row of it, with what was imported", async
   // Other filters and exclusions narrow the list and its totals, not the statement's own figures.
   await as.mutation(api.statements.setExcluded, { id: one.rows[3].id, excluded: true });
   expect(await as.query(api.statements.transactions, { statementId: december })).toMatchObject({
-    shownCents: -52682,
+    shownCents: 1308,
     statement: details,
   });
   expect(await as.query(api.statements.transactions, { statementId: december, search: "late" })).toMatchObject({

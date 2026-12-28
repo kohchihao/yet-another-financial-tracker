@@ -201,8 +201,8 @@ export const spendingDashboard = query({
 /**
  * One page (20 rows) of the signed-in user's outgoing rows (every row of the
  * statement, with a statementId) matching the filters, with totals over every
- * match. Excluded rows are listed but left out of the totals. Null when
- * signed out.
+ * match. Excluded rows, payments, refunds and cashback are listed but left out
+ * of the totals. Null when signed out.
  */
 export const transactions = query({
   args: { ...vTransactionFilters.fields, page: v.optional(v.number()) },
@@ -223,7 +223,7 @@ export const transactions = query({
     const start = (current - 1) * TRANSACTIONS_PAGE_SIZE;
     const pageRows = matches.slice(start, start + TRANSACTIONS_PAGE_SIZE);
     const sum = (rows: FlaggedRow[]) =>
-      rows.reduce((cents, { row }) => cents + (row.excluded ? 0 : row.amountCents), 0);
+      rows.reduce((cents, { row }) => cents + (isOutgoing(row) ? row.amountCents : 0), 0);
     return {
       hasStatements: flagged.length > 0,
       months: [...new Set(flagged.map(({ row }) => row.txnDate.slice(0, 7)))].sort().reverse(),

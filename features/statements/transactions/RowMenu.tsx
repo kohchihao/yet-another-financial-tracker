@@ -19,9 +19,13 @@ export function RowMenu({ row }: { row: TransactionRow }) {
         <MoreHorizontal />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onClick={row.toggleExcluded}>
-          {row.excluded ? "Include in totals" : "Exclude from totals"}
-        </DropdownMenuItem>
+        {row.canExclude ? (
+          <DropdownMenuItem onClick={row.toggleExcluded}>
+            {row.excluded ? "Include in totals" : "Exclude from totals"}
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem disabled>Payments and refunds are never in totals</DropdownMenuItem>
+        )}
         {row.flags.map((f) => (
           <DropdownMenuItem key={f.flag} onClick={f.dismiss}>
             Dismiss “{f.label}” flag
