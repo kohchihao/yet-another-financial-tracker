@@ -54,7 +54,7 @@ export function useImportTrades() {
     readFile,
     /** Browsers don't report choosing the same file again, which is what fixing its errors and retrying does. */
     beforeChoosing: () => {
-      if (state.status === "invalid") clearFile();
+      if (state.status === "invalid" || (state.status === "ready" && state.error !== null)) clearFile();
     },
     /** The rows that can be read, also from a file with errors. */
     validCount:

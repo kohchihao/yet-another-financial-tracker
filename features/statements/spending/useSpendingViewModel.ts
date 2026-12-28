@@ -27,7 +27,7 @@ export function useSpendingViewModel() {
   const [range, setRange] = useState<ChartRange>("12m");
   const result = useQuery(api.statements.spendingDashboard, selectedMonth ? { month: selectedMonth } : {});
   // Keep the last month on screen while the next one loads.
-  const data = useLastDefined(result ?? undefined);
+  const data = useLastDefined(result);
   const { isPrivate } = usePrivacy();
   const isMobile = useIsMobile();
 

@@ -14,8 +14,8 @@ export type Notice = { kind: "done" | "error"; text: string };
 
 const done = (text: string): Notice => ({ kind: "done", text });
 
-/** Ticked rows, and every change a row or the ticked rows can get. Results and errors show as `notice`. */
-export function useRowActions() {
+/** Ticked rows, and every change a row or the ticked rows can get. Results and errors show as `notice`. `onStart` runs before each change. */
+export function useRowActions(onStart: () => void) {
   const [bulk, sendBulk] = useMachine(bulkCategoryMachine);
   // eslint-disable-next-line no-restricted-syntax -- a checkbox in the category menu, not a step
   const [applyToMerchant, setApplyToMerchant] = useState(false);
@@ -26,6 +26,7 @@ export function useRowActions() {
 
   /** Returns whether it worked. */
   async function run(action: () => Promise<Notice | null>) {
+    onStart();
     try {
       setNotice(await action());
       return true;

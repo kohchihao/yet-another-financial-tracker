@@ -22,9 +22,9 @@ export function useApiKeysViewModel() {
   const createApiKey = useAction(api.apiKeys.createApiKey);
   const revokeApiKey = useMutation(api.apiKeys.revokeApiKey);
 
-  // While the dialog fades out it still shows its last content.
-  const shown = useLastDefined(state.status === "closed" ? undefined : state);
-  const { name, scope } = shown && shown.status !== "created" ? shown : { name: "", scope: "write" as const };
+  // While the dialog fades out it still shows the form. The new key isn't kept: closing forgets it.
+  const form = useLastDefined(state.status === "naming" || state.status === "creating" ? state : undefined);
+  const { name, scope } = form ?? { name: "", scope: "write" as const };
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -49,15 +49,15 @@ export function useApiKeysViewModel() {
       if (send({ type: next ? "opened" : "closed" })) revocation.dismissError();
     },
     endpoint: typeof window === "undefined" ? "/api/mcp" : `${window.location.origin}/api/mcp`,
-    newKey: shown?.status === "created" ? shown.key : null,
+    newKey: state.status === "created" ? state.key : null,
     name,
     setName: (name: string) => void send({ type: "changed", change: { name } }),
     scope,
     setScope: (scope: KeyScope) => void send({ type: "changed", change: { scope } }),
-    creating: shown?.status === "creating",
+    creating: state.status === "creating",
     canCreate: state.status === "naming" && name.trim() !== "",
     create,
-    error: shown?.status === "naming" ? shown.error : null,
+    error: state.status === "naming" ? state.error : null,
     revoking: revocation.running,
     revokeError: revocation.error,
     /** Undefined while loading. */

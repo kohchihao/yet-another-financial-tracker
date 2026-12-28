@@ -32,15 +32,15 @@ export type TransactionRow = TransactionsView["rows"][number];
 export function useStatementTransactionsViewModel() {
   const convex = useConvex();
   const mask = createMask(usePrivacy().isPrivate);
-  const actions = useRowActions();
+  const exporting = useRequest();
+  // The notice shows the newest result, so a row change clears an earlier export error.
+  const actions = useRowActions(exporting.dismissError);
   // A new filter, sort or page starts with nothing selected.
   const { args, page, goTo, toggleSort, ...filters } = useTransactionFilters(actions.clearSelected);
 
-  const exporting = useRequest();
-
   const result = useQuery(api.statements.transactions, { ...args, page });
   // Keep the last result on screen while the next filter or page loads.
-  const data = useLastDefined(result ?? undefined);
+  const data = useLastDefined(result);
   if (!data) return { status: "loading" as const };
 
   const money = (cents: number) => mask.sgd(formatSgd(cents));
