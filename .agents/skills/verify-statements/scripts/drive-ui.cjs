@@ -596,6 +596,7 @@ async function transactions({ page, phone }) {
   // 4b. One statement: all its rows, payment included, with the file, period and totals to check.
   const uobRows = monthRows("UOB", 5, 5);
   const uobTotal = uobRows.reduce((sum, r) => sum + r[2], 0);
+  const uobSpent = uobRows.filter((r) => r[3] !== "payment").reduce((sum, r) => sum + r[2], 0);
   await shotBoth("t08b-filter-statement", async (p, width) => {
     await setFilters(p, width, { card: CITI });
     const options = await p.getByLabel("Statement", { exact: true }).locator("option").allTextContents();
@@ -604,11 +605,13 @@ async function transactions({ page, phone }) {
     const details = p.getByRole("region", { name: "Statement details" });
     await details.getByText(`uob-${seeded.current}.pdf`).waitFor();
     const text = await details.textContent();
-    check(`statement at ${width}: ${uobRows.length} rows with the payment, totals match, card filter cleared`,
+    check(`statement at ${width}: ${uobRows.length} rows with the payment excluded, totals match, card filter cleared`,
       options.length === 13 &&
         (await visible(p.getByText("PAYMENT - THANK YOU")).count()) === 1 &&
-        text.split(`${uobTotal < 0 ? "−" : ""}${sgd(Math.abs(uobTotal))}`).length === 3 &&
-        text.includes("Imported rows add up to the printed total.") &&
+        text.includes(sgd(uobSpent)) &&
+        text.includes(`Together they match the total on the statement, ${uobTotal < 0 ? "−" : ""}${sgd(Math.abs(uobTotal))}.`) &&
+        (await visible(p.getByText("Excluded", { exact: true })).count()) === 1 &&
+        (width === 390 || cents(await kpi(p, "Shown total")) === uobSpent) &&
         (await p.getByLabel("Card", { exact: true }).inputValue()) === "",
       { options: options.length, text });
   });

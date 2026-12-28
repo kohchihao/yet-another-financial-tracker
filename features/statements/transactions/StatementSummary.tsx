@@ -11,8 +11,8 @@ export function StatementSummary({ statement: s }: { statement: NonNullable<Tran
           { label: "File", value: s.file, wide: true },
           { label: "Period", value: s.period },
           { label: "Rows imported", value: s.rows },
-          { label: "Imported total", value: s.importedTotal },
-          ...(s.printedTotal ? [{ label: "Printed total", value: s.printedTotal }] : []),
+          { label: "Purchases and fees", value: s.charges },
+          { label: "Payments and refunds", value: s.credits },
         ].map((item) => (
           <div key={item.label} className={cn("min-w-0", "wide" in item && "max-md:col-span-2")}>
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
@@ -24,8 +24,8 @@ export function StatementSummary({ statement: s }: { statement: NonNullable<Tran
         {!s.printedTotal
           ? "Backfilled from a spreadsheet, so there is no printed total to check against. The period is taken from the row dates."
           : s.matches
-            ? "Imported rows add up to the printed total."
-            : `Imported rows differ from the printed total by ${s.difference}.`}
+            ? `Together they match the total on the statement, ${s.printedTotal}.`
+            : `Together they differ from the total on the statement, ${s.printedTotal}, by ${s.difference}.`}
       </p>
     </section>
   );

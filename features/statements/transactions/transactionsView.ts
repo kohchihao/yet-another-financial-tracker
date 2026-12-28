@@ -65,7 +65,8 @@ export function statementView(details: NonNullable<TransactionsData["statement"]
     file: details.filename ?? "No file name saved",
     period: periodLabel(details.periodStart, details.periodEnd),
     rows: String(details.rowCount),
-    importedTotal: money(details.importedTotalCents),
+    charges: money(details.chargesCents),
+    credits: money(details.importedTotalCents - details.chargesCents),
     // A sheet backfill's total was added up from its rows, so comparing the two proves nothing.
     printedTotal: details.sourceKind === "pdf" ? money(details.printedTotalCents) : null,
     matches: difference === 0,

@@ -1,3 +1,5 @@
+import { isOutgoingKind } from "../../../features/statements/lib/schema";
+import { isOutgoing } from "../../../features/statements/lib/spending";
 import type { Doc } from "../../_generated/dataModel";
 import { publicCard } from "../cards";
 import type { FlaggedRow } from "./flaggedRows";
@@ -29,7 +31,8 @@ export const transactionRowView = (cards: Cards) => {
     ...view(flagged),
     postDate: flagged.row.postDate,
     merchantKey: flagged.row.merchantKey,
-    excluded: flagged.row.excluded,
+    /** Left out of every total: by the owner, or because it is a payment, refund or cashback. */
+    excluded: !isOutgoing(flagged.row),
   });
 };
 
@@ -48,7 +51,7 @@ export const agentRowView = (cards: Cards) => {
     kind: row.kind,
     category: row.category,
     foreign: row.foreign,
-    excluded: row.excluded,
+    excluded: !isOutgoing(row),
     flags,
   });
 };
@@ -56,6 +59,7 @@ export const agentRowView = (cards: Cards) => {
 /** What was imported for one statement, over all its rows (excluded ones too), whatever the other filters. */
 export function statementDetails(statement: Doc<"statements">, flagged: FlaggedRow[]) {
   const rows = flagged.filter(({ row }) => row.statementId === statement._id);
+  const sum = (some: FlaggedRow[]) => some.reduce((cents, { row }) => cents + row.amountCents, 0);
   return {
     sourceKind: statement.source.kind,
     filename: statement.source.filename ?? null,
@@ -63,7 +67,9 @@ export function statementDetails(statement: Doc<"statements">, flagged: FlaggedR
     periodEnd: statement.periodEnd,
     // For a sheet backfill this was added up from the rows, not read off a statement.
     printedTotalCents: statement.printedTotalCents,
-    importedTotalCents: rows.reduce((cents, { row }) => cents + row.amountCents, 0),
+    // Charges less payments, refunds and cashback, as the printed total is.
+    importedTotalCents: sum(rows),
+    chargesCents: sum(rows.filter(({ row }) => isOutgoingKind(row.kind))),
     rowCount: rows.length,
   };
 }

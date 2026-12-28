@@ -32,13 +32,15 @@ test("a statement is compared with its printed total only when it came from a PD
     periodEnd: "2026-12-15",
     printedTotalCents: 10000,
     importedTotalCents: 9900,
+    chargesCents: 59900,
     rowCount: 3,
   };
   expect(statementView(details, formatSgd)).toEqual({
     file: "dec.pdf",
     period: "16 Nov – 15 Dec 2026",
     rows: "3",
-    importedTotal: "S$99.00",
+    charges: "S$599.00",
+    credits: "−S$500.00",
     printedTotal: "S$100.00",
     matches: false,
     difference: "−S$1.00",
